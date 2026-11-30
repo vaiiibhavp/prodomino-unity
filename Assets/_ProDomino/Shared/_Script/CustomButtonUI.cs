@@ -139,6 +139,20 @@ public class CustomButtonUI : MonoBehaviour, IPointerDownHandler, IPointerUpHand
         }
     }
 
+    private Color? mainTextColorOverride;
+
+    /// <summary>
+    /// Forces the main text color regardless of selected/hover state. Pass null to restore the state color.
+    /// </summary>
+    public void SetMainTextColorOverride(Color? color)
+    {
+        if (mainTextColorOverride == color)
+            return;
+
+        mainTextColorOverride = color;
+        UpdateVisuals(IsSelected ? selectedColor : IsPointerOver ? hoverColor : deselectedColor);
+    }
+
     // Handles the button click event.
     // Toggles selection state if toggleable, otherwise just invokes onClick.
     public void HandleClick()
@@ -310,6 +324,9 @@ public class CustomButtonUI : MonoBehaviour, IPointerDownHandler, IPointerUpHand
             if (image != null)
                 image.color = color;
         }
+
+        if (mainTextColorOverride.HasValue && textElements_toggle is { Count: > 0 } && textElements_toggle[0] != null)
+            textElements_toggle[0].color = mainTextColorOverride.Value;
     }
 
     public void SetIsInteractableByDefault(bool value)

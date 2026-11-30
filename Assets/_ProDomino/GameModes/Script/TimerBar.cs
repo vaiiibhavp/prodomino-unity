@@ -121,7 +121,7 @@ namespace ProDomino.GameModes
                         timeBarImage.fillAmount = inverseNormalizedTime;
 
                     if (timeBarText)
-                        timeBarText.text = $"{Mathf.CeilToInt(timeDuration - timeElapsed)}";
+                        timeBarText.text = $"{Mathf.CeilToInt(timeDuration - timeElapsed)} Sec";
 
                     onUpdateTimeBar?.Invoke(inverseNormalizedTime, timeDuration);
 
@@ -170,7 +170,7 @@ namespace ProDomino.GameModes
                 timeBarImage.fillAmount = normalizedTime;
 
             if (timeBarText)
-                timeBarText.text = $"{Mathf.CeilToInt(currentTimer)}";
+                timeBarText.text = $"{Mathf.CeilToInt(currentTimer)} Sec";
         }
 
         /// <summary>

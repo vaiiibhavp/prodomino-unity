@@ -305,6 +305,10 @@ public class GameModeConfig : MonoBehaviour, INavigationPanel
             // But, if we are not in a match and there is no matchmaking in progress, reset the play button text to the default value
             else if (playNavigationButton.GetMainText() != playNavigationDefaultText && (!IsPartyRelay || IsLocaPlayerHost))
                 playNavigationButton.SetMainText(playNavigationDefaultText);
+
+            // Yellow label only while showing the "Finding mm:ss" timer; other states keep their normal color
+            var isFindingText = playNavigationButton.GetMainText()?.StartsWith("Finding ") == true;
+            playNavigationButton.SetMainTextColorOverride(isFindingText ? Color.yellow : null);
         }
 
         wasMatchMakingLastFrame = IsMatchMaking;
