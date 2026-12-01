@@ -150,10 +150,10 @@ namespace ProDomino.GameModes
             }
 
             // Determine whether to show last turn points UI
+            // LastValue_Container is kept hidden in all game types.
             if (lastTurnPointsObject)
             {
-                var shouldShowLastTurnPoints = ExtendedGameController.GameTypeSelectedID is GameType.singlePlayerIA or GameType.casual;
-                lastTurnPointsObject.SetActive(shouldShowLastTurnPoints);
+                lastTurnPointsObject.SetActive(false);
             } else
                 Debug.LogWarning("lastTurnPointsObject is not assigned.");
 
