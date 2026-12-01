@@ -7,7 +7,9 @@ namespace ProDomino.GameSystem
     /// mode, but keeps the size it has outside fullscreen and scales it up in fullscreen.
     /// Children authored with fixed pixel sizes (the player hand) then stay in step with
     /// stretched ones (the board frame), so toggling fullscreen never changes the inner layout.
-    /// Outside fullscreen it gives exactly the same size and position as the AspectRatioFitter.
+    /// Outside fullscreen it gives the same size and position as the AspectRatioFitter, except that
+    /// the layout never gets narrower than <see cref="m_MinDesignWidth"/>: a smaller parent (the board
+    /// beside the in-match chat) scales the whole panel down so fixed-offset children stay on it.
     /// </summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
@@ -16,6 +18,14 @@ namespace ProDomino.GameSystem
     {
         // Named like AspectRatioFitter's field so prefabs converted from one keep their value.
         [SerializeField] private float m_AspectRatio = 1.6680223f;
+
+        // Smallest layout width the panel is laid out at. Some children sit at fixed pixel offsets
+        // from the centre (Settings_Button at +608/+430, the Sorting button ~-560 px), so a narrower
+        // panel -- e.g. GameContainer squeezed to 1105 px by the in-match Live Chat -- would push
+        // them past the board and over the sidebar / chat. Below this width the panel keeps this
+        // layout size and is scaled down uniformly instead, so nothing changes relative position.
+        [Tooltip("Minimum layout width; below it the panel is scaled down instead of re-laid-out.")]
+        [SerializeField] private float m_MinDesignWidth = 1460f;
 
         private RectTransform self;
         private FullScreenController fullScreenController;
@@ -42,6 +52,8 @@ namespace ProDomino.GameSystem
             if (normalArea.x <= 1f || normalArea.y <= 1f) normalArea = area;
 
             var design = FitSize(normalArea);
+            if (m_MinDesignWidth > 0f && design.x < m_MinDesignWidth)
+                design = new Vector2(m_MinDesignWidth, m_MinDesignWidth / m_AspectRatio);
             var actual = FitSize(area);
             float scale = actual.x / design.x;
             if (float.IsNaN(scale) || float.IsInfinity(scale) || scale <= 0f) return;
