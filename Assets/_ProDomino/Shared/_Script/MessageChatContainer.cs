@@ -21,6 +21,14 @@ namespace ProDomino.Shared
         [SerializeField] private float bubbleHorizontalPadding = 28f;
         [SerializeField] private float bubbleMaxWidth = 272f;
 
+        [Header("Layout")]
+        [Tooltip("Top row: avatar + name (other players' messages).")]
+        [SerializeField] private RectTransform headerRow;
+        [Tooltip("Bottom row: timestamp, spacer, then avatar + name for own messages.")]
+        [SerializeField] private RectTransform footerRow;
+        [SerializeField] private RectTransform avatarRoot;
+        [SerializeField] private LayoutElement userNameLayout;
+
         private Sprite profileIcon;
         private string fromPlayerName;
         private string timeStamp;
@@ -91,6 +99,8 @@ namespace ProDomino.Shared
             if (userNameText)
                 userNameText.color = isOwnMessage ? ownUserNameColor : otherUserNameColor;
 
+            ApplyLayout(isOwnMessage);
+
             if (bubbleLayout && MessageText)
             {
                 float maxTextWidth = Mathf.Max(0f, bubbleMaxWidth - bubbleHorizontalPadding);
@@ -99,6 +109,39 @@ namespace ProDomino.Shared
                     ? bubbleMaxWidth
                     : Mathf.Min(textWidth + bubbleHorizontalPadding, bubbleMaxWidth);
             }
+        }
+
+        /// <summary>
+        /// Other players: avatar + name in the header above the message.
+        /// Own messages: header hidden; avatar + name sit at the right end of the footer, after the timestamp.
+        /// </summary>
+        private void ApplyLayout(bool isOwnMessage)
+        {
+            if (!headerRow || !footerRow || !avatarRoot || !userNameText)
+                return;
+
+            RectTransform nameRoot = userNameText.rectTransform;
+
+            if (isOwnMessage)
+            {
+                avatarRoot.SetParent(footerRow, false);
+                nameRoot.SetParent(footerRow, false);
+                avatarRoot.SetAsLastSibling();
+                nameRoot.SetAsLastSibling();
+                headerRow.gameObject.SetActive(false);
+            }
+            else
+            {
+                avatarRoot.SetParent(headerRow, false);
+                nameRoot.SetParent(headerRow, false);
+                avatarRoot.SetSiblingIndex(0);
+                nameRoot.SetSiblingIndex(1);
+                headerRow.gameObject.SetActive(true);
+            }
+
+            // In the footer the name hugs its text so the avatar stays next to it on the right.
+            if (userNameLayout)
+                userNameLayout.flexibleWidth = isOwnMessage ? 0f : 1f;
         }
 
         public void SendBanToPlayerInChat()
