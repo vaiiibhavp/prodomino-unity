@@ -78,15 +78,15 @@ namespace ProDomino.Shared
         }
 
         /// <summary>
-        /// Visual only: own messages use an outlined frame, other players' messages use a filled bubble sized to the text.
+        /// Visual only: all messages (own and other players') use the frame; the bubble image stays off.
         /// </summary>
         private void ApplyStyle(bool isOwnMessage)
         {
             if (ownMessageFrame)
-                ownMessageFrame.SetActive(isOwnMessage);
+                ownMessageFrame.SetActive(true);
 
             if (bubbleImage)
-                bubbleImage.enabled = !isOwnMessage;
+                bubbleImage.enabled = false;
 
             if (userNameText)
                 userNameText.color = isOwnMessage ? ownUserNameColor : otherUserNameColor;

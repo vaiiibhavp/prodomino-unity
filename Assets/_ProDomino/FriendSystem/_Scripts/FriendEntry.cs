@@ -202,6 +202,11 @@ namespace ProDomino.FriendSystem
         internal bool HasAvatar => avatarImage;
 
         /// <summary>
+        /// The profile icon currently shown on the card, or null when the card has no avatar image.
+        /// </summary>
+        internal Sprite AvatarSprite => avatarImage ? avatarImage.sprite : null;
+
+        /// <summary>
         /// Shows the given profile icon, or the default avatar when it is null.
         /// </summary>
         internal void SetAvatar(Sprite sprite)

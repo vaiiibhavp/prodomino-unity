@@ -55,6 +55,10 @@ namespace ProDomino.FriendSystem
         [Tooltip("Shown when a search returned no players.")]
         [SerializeField] private GameObject playerNotFoundState;
 
+        [Header("Party Invite Confirmation (optional)")]
+        [Tooltip("Asks for confirmation before a friend card sends a party invitation. Leave empty to send it right away.")]
+        [SerializeField] private PartyInviteConfirmPopUp partyInviteConfirmPopUp;
+
 #if UNITY_EDITOR
         [Header("Editor Tests")]
         [SerializeField] private bool sendInvite;
@@ -160,11 +164,29 @@ namespace ProDomino.FriendSystem
         private void InitializeFriendEntry(FriendEntry friendEntry)
         {
             friendEntry.Initialize
-                (InviteFriendToPlay,
+                (RequestInviteFriendToPlay,
                 RemoveFriendFromList,
                 () => PartyMembers);
 
             friendEntry.InitializeRequestActions(AcceptFriendRequest, DeclineFriendRequest);
+        }
+
+        /// <summary>
+        /// Shows the invite confirmation popup when one is assigned; the invitation is sent only once it is confirmed.
+        /// </summary>
+        private void RequestInviteFriendToPlay(FriendsEntryData? playerEntryData)
+        {
+            if (!partyInviteConfirmPopUp || !playerEntryData.HasValue)
+            {
+                InviteFriendToPlay(playerEntryData);
+                return;
+            }
+
+            var avatar = friendEntriesInstances
+                ?.FirstOrDefault(x => x && x.FriendsEntryData?.TargetID == playerEntryData.Value.TargetID)
+                ?.AvatarSprite;
+
+            partyInviteConfirmPopUp.Show(playerEntryData.Value.Name, avatar, () => InviteFriendToPlay(playerEntryData));
         }
 
 #if UNITY_EDITOR
@@ -723,6 +745,10 @@ namespace ProDomino.FriendSystem
             }
 
             friendListCanvasGroup.SetActive(isVisible);
+
+            // A pending confirmation must not reappear when the screen opens again
+            if (!isVisible && partyInviteConfirmPopUp)
+                partyInviteConfirmPopUp.Hide();
 
             if (isVisible)
             {
