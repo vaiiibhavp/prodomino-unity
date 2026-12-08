@@ -3560,8 +3560,9 @@ public class MatchManager : NetworkBehaviour
             fromPlayerDataInfo.userId, 
             fromPlayerDataInfo.username,
             message, 
-            dateTime, 
-            SendBanToPlayer);
+            dateTime,
+            SendBanToPlayer,
+            fromPlayerDataInfo.profileIconID);
     }
 
     /// <summary>

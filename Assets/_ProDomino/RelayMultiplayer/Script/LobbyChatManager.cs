@@ -12,6 +12,7 @@ using Timba.Utils;
 using System.Collections.Generic;
 using ProDomino.GameSystem;
 using Timba.Patterns;
+using Cysharp.Threading.Tasks;
 
 namespace ProDomino.RelayMultiplayer
 {
@@ -231,14 +232,16 @@ namespace ProDomino.RelayMultiplayer
         /// <param name="message">The chat message content.</param>
         /// <param name="dateTime">The date and time the message was sent.</param>
         /// <param name="SendBanToPlayerAction">Action to send a ban to a player.</param>
+        /// <param name="fromProfileIconID">The sender's profile icon ID, used to load the avatar if the lobby entry has none.</param>
         public void ShowMessageInChat
             (int fromClientID, 
             int toClientID, 
             string fromPlayerID, 
             string fromPlayerName, 
             string message, 
-            DateTime dateTime, 
-            Action<int> SendBanToPlayerAction)
+            DateTime dateTime,
+            Action<int> SendBanToPlayerAction,
+            string fromProfileIconID = null)
         {
             var lobbyChatEntry = lobbyChatEntries.FirstOrDefault(entry => entry.PlayerID == fromPlayerID);
 
@@ -248,18 +251,16 @@ namespace ProDomino.RelayMultiplayer
             if (fromClientID == toClientID)
             {
                 messageChat.GetComponent<HorizontalLayoutGroup>().reverseArrangement = true;
-                auxPlayerName = $"You";
-
-                if (!string.IsNullOrEmpty(fromPlayerName))
-                    auxPlayerName += $" ({fromPlayerName})";
+                auxPlayerName = "You";
             }
             else if (!string.IsNullOrEmpty(fromPlayerName))
                 auxPlayerName = fromPlayerName;
 
-            // Get profile sprite from cache if available
-            var profileSprite = gameManager.GetSprite(fromPlayerID, Consts.CollectionKeys.Icons);
+            // Reuse the profile photo already loaded for this player's lobby entry (looked up by profile icon ID, not player ID).
+            var profileSprite = lobbyChatEntry ? lobbyChatEntry.ProfileSprite : null;
+            var messageChatContainer = messageChat.GetComponent<MessageChatContainer>();
 
-            messageChat.GetComponent<MessageChatContainer>().SetMessageData
+            messageChatContainer.SetMessageData
                 (fromClientID, 
                 toClientID,
                 fromPlayerID,
@@ -269,7 +270,22 @@ namespace ProDomino.RelayMultiplayer
                 profileSprite,
                 SendBanToPlayerAction);
 
+            // Lobby entry not ready yet: load the photo from the sender's profile icon ID instead.
+            if (!profileSprite)
+                LoadMessageProfileSpriteAsync(messageChatContainer, fromProfileIconID).Forget();
+
             messageChat.transform.parent?.RefreshLayoutGroupsImmediateAndRecursive();
+        }
+
+        private async UniTaskVoid LoadMessageProfileSpriteAsync(MessageChatContainer messageChatContainer, string profileIconID)
+        {
+            // No profile photo: fall back to the collection's default icon.
+            var profileSprite = string.IsNullOrEmpty(profileIconID)
+                ? gameManager.GetSprite(null, Consts.CollectionKeys.Icons)
+                : await gameManager.GetSpriteAsync(profileIconID, Consts.CollectionKeys.Icons);
+
+            if (messageChatContainer)
+                messageChatContainer.SetProfileIcon(profileSprite);
         }
 
         /// <summary>

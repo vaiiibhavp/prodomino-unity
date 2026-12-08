@@ -62,10 +62,7 @@ namespace ProDomino.Shared
             if (fromClientID != toClientID)
                 onSendBanToPlayer = SendBanToPlayerAction;
 
-            if (profileImage)
-                profileImage.sprite = this.profileIcon;
-            else
-                Debug.LogWarning("Profile image is not assigned in MessageChatContainer.");
+            SetProfileIcon(profileIcon);
 
             if (userNameText)
                 userNameText.text = this.fromPlayerName;
@@ -142,6 +139,24 @@ namespace ProDomino.Shared
             // In the footer the name hugs its text so the avatar stays next to it on the right.
             if (userNameLayout)
                 userNameLayout.flexibleWidth = isOwnMessage ? 0f : 1f;
+        }
+
+        /// <summary>
+        /// Shows the sender's profile photo. A null sprite keeps the avatar's current image instead of blanking it.
+        /// </summary>
+        public void SetProfileIcon(Sprite icon)
+        {
+            if (!profileImage)
+            {
+                Debug.LogWarning("Profile image is not assigned in MessageChatContainer.");
+                return;
+            }
+
+            if (!icon)
+                return;
+
+            profileIcon = icon;
+            profileImage.sprite = icon;
         }
 
         public void SendBanToPlayerInChat()

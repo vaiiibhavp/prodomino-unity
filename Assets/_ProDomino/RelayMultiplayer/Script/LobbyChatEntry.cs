@@ -14,6 +14,7 @@ namespace ProDomino.RelayMultiplayer
         [SerializeField] private Image tierImage;
         [SerializeField] private TMP_Text scoreLabel;
         public string PlayerID { get; private set; }
+        public Sprite ProfileSprite { get; private set; }
 
         public void Configure
             (Sprite profileSprite,
@@ -25,6 +26,7 @@ namespace ProDomino.RelayMultiplayer
             int score)
         {
             PlayerID = uuid;
+            ProfileSprite = profileSprite;
 
             if (profileImage)
                 profileImage.sprite = profileSprite;
