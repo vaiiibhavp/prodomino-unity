@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
 using Timba.Patterns;
+using Unity.Services.Authentication;
 using UnityEngine;
 
 namespace ProDomino.ReplaySystem
@@ -26,6 +27,32 @@ namespace ProDomino.ReplaySystem
         private PromptFadeController promptFadeController;
 
         private const int max_slots = 10;
+
+        /// <summary>
+        /// Returns the PlayerPrefs key prefix for the signed-in player so saved reviews are never shared between accounts.
+        /// Returns false when no player is signed in.
+        /// </summary>
+        private static bool TryGetPlayerKeyPrefix(out string prefix)
+        {
+            prefix = null;
+            try
+            {
+                var auth = AuthenticationService.Instance;
+                if (auth is null || !auth.IsSignedIn || string.IsNullOrEmpty(auth.PlayerId))
+                    return false;
+
+                prefix = $"replay_{auth.PlayerId}_";
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ReplayManager_TryGetPlayerKeyPrefix] Unable to resolve signed-in player: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static string DataKey(string prefix, int slotIndex) => $"{prefix}slot{slotIndex}_data";
+        private static string DateKey(string prefix, int slotIndex) => $"{prefix}slot{slotIndex}_date";
 
         public MatchReplay CurrentReplay { get; private set; }
         public IReadOnlyList<MatchReplay> CurrentReplayList => currentReplayList;
@@ -50,6 +77,14 @@ namespace ProDomino.ReplaySystem
         /// </summary>
         public void RunLoadSlots()
         {
+            // Saved reviews belong to the signed-in account; with no account there is nothing to show
+            if (!TryGetPlayerKeyPrefix(out var keyPrefix))
+            {
+                loadedReplays.Clear();
+                currentReplayList.Clear();
+                return;
+            }
+
             // Load all replays from slots and log the results, including the number of replays loaded and details for each replay
             loadedReplays = LoadAllSlotsOrdered();
             if (loadedReplays is null)
@@ -76,8 +111,8 @@ namespace ProDomino.ReplaySystem
 
                 for (int i = 1; i <= max_slots; i++)
                 {
-                    string dataKey = $"slot{i}_data";
-                    string dateKey = $"slot{i}_date";
+                    string dataKey = DataKey(keyPrefix, i);
+                    string dateKey = DateKey(keyPrefix, i);
 
                     if (PlayerPrefs.HasKey(dataKey))
                     {
@@ -150,6 +185,15 @@ namespace ProDomino.ReplaySystem
                 return;
             }
 
+            // Reviews are stored per account, so a signed-in player is required to save
+            if (!TryGetPlayerKeyPrefix(out var keyPrefix))
+            {
+                Debug.LogWarning("Cannot save replay data: no signed-in player.");
+                promptFadeController?.Fade("Couldn't save replay data: No signed-in account.");
+
+                return;
+            }
+
             // Save the replay data to the next available slot if it hasn't been saved yet
             if (!isSave)
             {
@@ -183,7 +227,7 @@ namespace ProDomino.ReplaySystem
                 // 1️. Search for a free slot (without replay data) to save the new replay
                 for (int i = 1; i <= max_slots; i++)
                 {
-                    string keyData = $"slot{i}_data";
+                    string keyData = DataKey(keyPrefix, i);
                     if (!PlayerPrefs.HasKey(keyData))
                     {
                         SaveToSlot(i, json, replay.date);
@@ -202,8 +246,8 @@ namespace ProDomino.ReplaySystem
                 /// Save the replay data and date to the specified slot index in PlayerPrefs
                 void SaveToSlot(int slotIndex, string json, string date)
                 {
-                    PlayerPrefs.SetString($"slot{slotIndex}_data", json);
-                    PlayerPrefs.SetString($"slot{slotIndex}_date", date);
+                    PlayerPrefs.SetString(DataKey(keyPrefix, slotIndex), json);
+                    PlayerPrefs.SetString(DateKey(keyPrefix, slotIndex), date);
                     PlayerPrefs.Save();
                 }
 
@@ -215,7 +259,7 @@ namespace ProDomino.ReplaySystem
 
                     for (int i = 1; i <= max_slots; i++)
                     {
-                        var dateKey = $"slot{i}_date";
+                        var dateKey = DateKey(keyPrefix, i);
                         if (PlayerPrefs.HasKey(dateKey))
                         {
                             var dateStr = PlayerPrefs.GetString(dateKey);
@@ -639,7 +683,10 @@ namespace ProDomino.ReplaySystem
         /// <param name="newName">The new name to assign to the replay.</param>
         public void ChangeReplayNameByIndex(int slotIndex, string newName)
         {
-            var dataKey = $"slot{slotIndex}_data";
+            if (!TryGetPlayerKeyPrefix(out var keyPrefix))
+                return;
+
+            var dataKey = DataKey(keyPrefix, slotIndex);
             if (PlayerPrefs.HasKey(dataKey))
             {
                 var json = PlayerPrefs.GetString(dataKey);
@@ -686,8 +733,11 @@ namespace ProDomino.ReplaySystem
         /// <param name="slotIndex">The index of the replay slot to delete.</param>
         public void DeleteReplayByIndex(int slotIndex)
         {
-            string dataKey = $"slot{slotIndex}_data";
-            string dateKey = $"slot{slotIndex}_date";
+            if (!TryGetPlayerKeyPrefix(out var keyPrefix))
+                return;
+
+            string dataKey = DataKey(keyPrefix, slotIndex);
+            string dateKey = DateKey(keyPrefix, slotIndex);
 
             if (PlayerPrefs.HasKey(dataKey))
             {
