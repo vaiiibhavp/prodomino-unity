@@ -101,7 +101,8 @@ namespace ProDomino.GameSystem
         /// <summary>
         /// Refreshes the Firestore player club data if the player belongs to a club.
         /// </summary>
-        public async UniTask RefreshFirestoreClubData()
+        /// <param name="showLoading">False for background refreshes (e.g. the notification panel) that shouldn't block the screen.</param>
+        public async UniTask RefreshFirestoreClubData(bool showLoading = true)
         {
             // Check if already waiting for a previous request
             if (waitingDictionary.TryGetValue(Consts.CollectionKeys.GetClubData, out var isWaitingGetClubData) && isWaitingGetClubData)
@@ -148,7 +149,7 @@ namespace ProDomino.GameSystem
                 await HandleProcess_GameManagerProxy
                      (uniTask: getDocumentWrapper,
                      taskId: nameof(getDocumentWrapper),
-                     showLoading: true);
+                     showLoading: showLoading);
 
                 // Force a reset to avoid waiting loops
                 waitingDictionary[Consts.CollectionKeys.GetClubData] = false;
@@ -164,7 +165,7 @@ namespace ProDomino.GameSystem
                 var clubEncryptedData = await HandleProcess_GameManagerProxy
                     (uniTask: () => module.TryToGetClubData(dataEncrypted).AsUniTask(),
                     taskId: nameof(module.TryToGetClubData),
-                    showLoading: true);
+                    showLoading: showLoading);
 
                 var clubDataResponse = default(FirestoreClubDataResponse);
 

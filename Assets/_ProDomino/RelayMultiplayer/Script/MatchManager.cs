@@ -3775,6 +3775,14 @@ public class MatchManager : NetworkBehaviour
             //Turn off the UI for selecting game mode
             if (currentGameMode)
             {
+                // Clients that didn't launch the match (e.g. an invited party member) never went through the
+                // dashboard's Launch(), which is what turns the game panel's root CanvasGroup interactable again.
+                // Without this the board is visible but ignores every input, so enable it here for every client.
+                var gameModeConfig = currentGameMode.GameModeConfig;
+                gameModeConfig.gameObject.SetActive(true);
+                if (gameModeConfig.RootCanvasGroup)
+                    gameModeConfig.RootCanvasGroup.SetActive(true);
+
                 currentGameMode.GameModeConfig.SetSelectionUIVisibility(false);
                 currentGameMode.GameModeConfig._GameSearchStatus = GameSearchStatus.none;
             } else

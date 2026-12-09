@@ -254,6 +254,11 @@ namespace ProDomino.Authentication
         public void SetActiveAuthUI(bool isActive) => AuthUI?.SetActive(isActive);
 
         /// <summary>
+        /// True while the authentication UI (login page) is shown. Uses the cached reference so it is safe to poll every frame.
+        /// </summary>
+        public bool IsAuthUIActive => _authUI != null && _authUI.IsActive;
+
+        /// <summary>
         /// Opens the authentication UI on the Sign-Up (create account) screen.
         /// </summary>
         public void OpenSignUpAuthUI() => AuthUI?.OpenSignUp();

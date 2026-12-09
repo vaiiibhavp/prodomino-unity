@@ -16,6 +16,11 @@ namespace ProDomino.Authentication
         [SerializeField] private UnityEvent<bool> onSignOut;
 
         /// <summary>
+        /// True while the Auth UI (login page) is shown.
+        /// </summary>
+        internal bool IsActive => authUICanvasGroup && authUICanvasGroup.alpha > 0;
+
+        /// <summary>
         /// Initializes the authentication UI by setting up the close button listener and credentials.
         /// </summary>
         public void Awake_AuthUI()

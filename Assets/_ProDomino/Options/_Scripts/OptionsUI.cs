@@ -95,7 +95,13 @@ namespace ProDomino.Options
             // happen from other screens, so resync the header whenever the real auth state changes.
             if (gameManager && lastLoggedIn != gameManager.IsAuthenticated)
                 Configure();
+
+            // Hide the header Login button while the Login page is open and restore it when it closes.
+            if (gameManager && authManager && lastAuthUIActive != authManager.IsAuthUIActive)
+                DetermineLoggedInterface(gameManager.IsAuthenticated);
         }
+
+        private bool? lastAuthUIActive;
 
         private void OnDestroy()
         {
@@ -194,8 +200,9 @@ namespace ProDomino.Options
                 Debug.LogError("NotLoginInterface or LoginInterface is not assigned.");
                 return;
             }
+            lastAuthUIActive = authManager && authManager.IsAuthUIActive;
             SetActiveInterface(loginButtonInterface, isLogin);
-            SetActiveInterface(notLoginButtonInterface, !isLogin);
+            SetActiveInterface(notLoginButtonInterface, !isLogin && lastAuthUIActive != true);
             if (notificationButtons != null)
                 foreach (var notificationButton in notificationButtons)
                     if (notificationButton != null)

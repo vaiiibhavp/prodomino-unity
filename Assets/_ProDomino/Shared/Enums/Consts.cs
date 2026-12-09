@@ -28,6 +28,7 @@ namespace ProDomino.Shared
             public const string Notifications = "Notifications";
             public const string IsGameNotification = "IsGameNotification";
             public const string JoinCode = "JoinCode";
+            public const string ClubJoinRequest = "ClubJoinRequest";
             public const string Nationality = "Nationality";
             public const string GetTopNationalityRanking = "GetTopNationalityRanking";
             public const string GetClubData = "GetClubData";

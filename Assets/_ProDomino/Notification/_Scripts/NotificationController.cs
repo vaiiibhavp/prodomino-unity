@@ -512,6 +512,17 @@ namespace ProDomino.NotificationSystem
                 }
             }
 
+            // Club owners get a notification for every pending join request of their club
+            if (playerNotificationDatas is not null && await SyncClubJoinRequestNotifications(playerNotificationDatas))
+            {
+                playerNotificationDatas = playerNotificationDatas
+                   .OrderByDescending(x => x.timestamp)
+                   .Distinct()
+                   .ToList();
+
+                gameManager.SavePublicGameData();
+            }
+
             // Instantiate additional entries if needed
             if (playerNotificationDatas is not null and { Count: > 0 })
                 for (var i = 0; i < playerNotificationDatas.Count; i++)
@@ -664,6 +675,84 @@ namespace ProDomino.NotificationSystem
             newInstance.SetActive(false);
             notificationEntries.Add(newInstance);
             return newInstance;
+        }
+
+        /// <summary>
+        /// Join requests are only stored in the club document (applicants list), so the owner's client builds
+        /// the notification itself: one per pending applicant, keyed by club + applicant so it is never duplicated.
+        /// Notifications of requests that were already accepted/declined are removed.
+        /// </summary>
+        /// <param name="playerNotificationDatas">The working list shown in the panel; kept in sync with the game manager's list.</param>
+        /// <returns>True when notifications were added or removed and need to be saved.</returns>
+        private async UniTask<bool> SyncClubJoinRequestNotifications(List<PlayerNotificationData> playerNotificationDatas)
+        {
+            if (string.IsNullOrEmpty(gameManager.UGSPlayerClubName))
+                return false;
+
+            // Fetch the latest applicants without blocking the screen
+            try
+            {
+                await gameManager.RefreshFirestoreClubData(showLoading: false);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError(e);
+                return false;
+            }
+
+            var myUUID = authManager.UUID;
+            var clubData = gameManager.PlayerClubData;
+            var isClubOwner = clubData?.members?.Any(x => x.unityMemberId == myUUID && x.rank is ClubRanksTypes.GuildMaster) ?? false;
+            if (!isClubOwner || string.IsNullOrEmpty(clubData.clubName))
+                return false;
+
+            var clubName = clubData.clubName;
+            var applicants = clubData.applicants ?? new();
+
+            bool IsClubJoinRequestOf(PlayerNotificationData x) =>
+                x.targetID == myUUID
+                && x.dataCollection is not null
+                && x.dataCollection.TryGetValue(Consts.CollectionKeys.ClubJoinRequest, out var requestClubName)
+                && requestClubName == clubName;
+
+            var hasChanges = false;
+
+            // Drop notifications of requests that are no longer pending (accepted, declined or withdrawn)
+            bool IsResolvedRequest(PlayerNotificationData x) => IsClubJoinRequestOf(x) && !applicants.Any(a => a.unityID == x.senderID);
+            if (playerNotificationDatas.RemoveAll(IsResolvedRequest) > 0)
+            {
+                gameManager.PlayerNotificationDatas.RemoveAll(IsResolvedRequest);
+                hasChanges = true;
+            }
+
+            // Notify once per pending applicant
+            foreach (var applicant in applicants)
+            {
+                if (applicant is null || string.IsNullOrEmpty(applicant.unityID))
+                    continue;
+
+                if (playerNotificationDatas.Any(x => IsClubJoinRequestOf(x) && x.senderID == applicant.unityID)
+                    || gameManager.PlayerNotificationDatas.Any(x => IsClubJoinRequestOf(x) && x.senderID == applicant.unityID))
+                    continue;
+
+                var newPlayerNotificationData = new PlayerNotificationData
+                    (title: "New club join request",
+                    body: $"<b>{applicant.applicantName}</b> has requested to join your club <b>{clubName}</b>",
+                    image: null, // profileIconId can be a provider URL, not a sprite id
+                    senderID: applicant.unityID,
+                    targetID: myUUID,
+                    notificationType: NotificationType.Simple,
+                    timestamp: DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                    isGameNotification: true,
+                    dataCollection: new() { [Consts.CollectionKeys.ClubJoinRequest] = clubName },
+                    read: false);
+
+                playerNotificationDatas.Add(newPlayerNotificationData);
+                AddNewNotification(newPlayerNotificationData, isSaving: false, isUpdatingInstances: false);
+                hasChanges = true;
+            }
+
+            return hasChanges;
         }
 
         private PlayerNotificationData GenerateRequestNotification(string senderID, string targetID, string name)
