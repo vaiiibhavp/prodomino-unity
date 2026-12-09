@@ -2228,7 +2228,11 @@ namespace ProDomino.GameModes
 
         private void PlayerChangesTurn(bool isPlayer)
         {
-            int auxTotalReplayTurns = ReplayManager.Instance.CurrentReplay.turns.Count;
+            // Online clients other than the host have no replay (client replay init is disabled in MatchManager),
+            // e.g. an invited party member. Throwing here aborted HandController.SetTurnFor after it had locked
+            // every tile, so the player could never select a domino. No replay = no turns to go back to.
+            var replayTurns = ReplayManager.Instance ? ReplayManager.Instance.CurrentReplay?.turns : null;
+            int auxTotalReplayTurns = replayTurns?.Count ?? 0;
             bool auxIsLimitGoingBack = false;
             int auxValidationRange = 0;
 
@@ -2247,7 +2251,7 @@ namespace ProDomino.GameModes
 
             for(int i=1; i <= auxValidationRange; i++)
             {
-                if(ReplayManager.Instance.CurrentReplay.turns[auxTotalReplayTurns-i].dealHands)
+                if(replayTurns[auxTotalReplayTurns-i].dealHands)
                 {
                     auxIsLimitGoingBack = true;
                     break;
