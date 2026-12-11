@@ -28,6 +28,10 @@ namespace ProDomino.ClubSystem
         [SerializeField] private CustomButtonUI backButton;
         [SerializeField] private CustomButtonUI saveChangesButton;
         [SerializeField] private TMP_Text confirmChangesLabel;
+        [SerializeField] private TMP_Text titleLabel;
+
+        private const string CreateClubText = "Create your Club";
+        private const string EditClubText = "Edit your Club";
 
         [Header("UI GameObjects")]
         [SerializeField] private GameObject clubIconGameObject;
@@ -371,6 +375,7 @@ namespace ProDomino.ClubSystem
             // Once the club is created, show the club name input field
             DetermineSetClubNameVisibility();
             DetermineSetClubPermissions();
+            UpdateModeTexts();
 
             preview.Clear();
         }
@@ -402,15 +407,26 @@ namespace ProDomino.ClubSystem
             DetermineSetClubNameVisibility();
             DetermineSetClubPermissions();
             ResfreshPreview();
+            UpdateModeTexts();
+        }
+
+        /// <summary>
+        /// Sets the title and confirm button text depending on whether the user is creating or editing a club
+        /// </summary>
+        private void UpdateModeTexts()
+        {
+            // Editing an existing club vs. creating a new one
+            var modeText = IsUserInClub ? EditClubText : CreateClubText;
 
             if (confirmChangesLabel)
-            {
-                if (IsUserInClub)
-                    confirmChangesLabel.text = "Save Changes";
-                else
-                    confirmChangesLabel.text = "Create Club";
-            } else
+                confirmChangesLabel.text = modeText;
+            else
                 Debug.LogWarning("Couldn't update confirmChangesLabel text because its reference is null");
+
+            if (titleLabel)
+                titleLabel.text = modeText;
+            else
+                Debug.LogWarning("Couldn't update titleLabel text because its reference is null");
         }
 
         /// <summary>
