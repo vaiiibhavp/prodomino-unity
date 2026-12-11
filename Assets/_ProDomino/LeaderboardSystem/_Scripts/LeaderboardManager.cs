@@ -92,8 +92,12 @@ namespace ProDomino.Leaderboard
         public bool IsAlreadyInitialized { get; private set; }
 
         private string[] _gameModes;
+        // Only these modes have UGS leaderboards (Block/Draw/Five/French x 1v1/1v3). Concentrate and Replay have none,
+        // and asking for them only returns "Leaderboard config could not be found" errors.
         public string[] GameModes => _gameModes ??= Enum.GetNames(typeof(GameMode))
-            ?.Where(x => x != GameMode.none.ToString())
+            ?.Where(x => x != GameMode.none.ToString()
+                && x != GameMode.concentrate.ToString()
+                && x != GameMode.replay.ToString())
             ?.Select(x => x.CapitalizeFirstLetter())
             ?.ToArray();
 
@@ -439,26 +443,45 @@ namespace ProDomino.Leaderboard
                     shouldRetrySomeTimes: false,
                     returnExceptionOnError: true);
 
-                // Process the results to create leaderboard models
+                // Build the leaderboard models straight from the client SDK entries. This branch only runs when the Cloud Code
+                // call returned no player data, so the entries must not depend on that data (doing so always produced 0 entries).
+                // Profile, match and analytics data stay empty here; the UI falls back to the leaderboard name and score.
                 leaderboardPlayers = results
                     ?.Where(x => x is not null and { leaderboardTierScorePage: not null and { Results: not null } })
-                    ?.SelectMany(x => x.Value.leaderboardTierScorePage.Results.Select(y => (x.Value.leadeboardID, leaderboardEntry: y)))
-                    ?.Select(tuple =>
+                    ?.SelectMany(x => x.Value.leaderboardTierScorePage.Results.Select(entry => (leaderboardID: x.Value.leadeboardID, entry)))
+                    ?.Where(x => x.entry is not null && !string.IsNullOrEmpty(x.entry.PlayerId))
+                    ?.GroupBy(x => x.entry.PlayerId)
+                    ?.Select(group =>
                     {
-                        // Tuple that contains the leaderboard ID and the leaderboard entry for each player in the results obtained from the leaderboard service
-                        var (leaderboardID, leaderboardEntry) = tuple;
+                        var playerData = new PlayerLeaderboardData
+                        {
+                            playerId = group.Key,
+                            leaderboardInfos = new List<PlayerLeaderboardData.LeaderboardInfo>()
+                        };
 
-                        // For each leaderboard entry, try to find the corresponding player data in the leaderboardPlayersData collection,
-                        // which contains the profile icon and achievements data for each player.
-                        var specificPlayerDataResult = leaderboardPlayersData?.FirstOrDefault(x => x.playerLeaderboardData.playerId == leaderboardEntry.PlayerId);
+                        foreach (var (leaderboardID, entry) in group)
+                        {
+                            // A player appears once per leaderboard; skip duplicates defensively
+                            if (playerData.leaderboardInfos.Any(info => info.leaderboardId == leaderboardID))
+                                continue;
 
-                        // If the player data is not found or if there is an error, log a warning and skip this entry.
-                        if (specificPlayerDataResult is null or { playerLeaderboardData: null } or { error: not null and not "" })
-                            Debug.LogWarning($"No player data found for player {leaderboardEntry.PlayerId} in leaderboard {leaderboardID}. Skipping this entry\nError: {specificPlayerDataResult?.error ?? "No error message"}");
+                            playerData.leaderboardInfos.Add(new PlayerLeaderboardData.LeaderboardInfo
+                            {
+                                leaderboardId = leaderboardID,
+                                leaderboardData = new LeaderboardData
+                                {
+                                    playerId = entry.PlayerId,
+                                    playerName = entry.PlayerName ?? string.Empty,
+                                    rank = entry.Rank,
+                                    score = entry.Score,
+                                    tier = entry.Tier ?? string.Empty,
+                                    metadata = entry.Metadata ?? string.Empty
+                                }
+                            });
+                        }
 
-                        return specificPlayerDataResult?.playerLeaderboardData;
+                        return playerData;
                     })
-                    ?.Where(x => x is not null)
                     ?.ToArray();
             }
 

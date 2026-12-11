@@ -63,7 +63,7 @@ public class GetLeaderboardEntriesPlayerDataModule(ILogger<GetLeaderboardEntries
         {
             // Validate nationality exists and is valid enum value
             if (optionalToken["nationality"] is JToken nationalityToken
-                && !Enum.TryParse<NationalityType>(nationalityToken.ToString(), out var newNationalityType))
+                && Enum.TryParse<NationalityType>(nationalityToken.ToString(), out var newNationalityType))
                 optionalNationality = newNationalityType;
 
             // Validate leaderboard exists and is array
@@ -235,10 +235,11 @@ public class GetLeaderboardEntriesPlayerDataModule(ILogger<GetLeaderboardEntries
                 metadata: string.Empty
             ));
 
+            // Highest score first, so index 0 (rank) is the best player; sort before limiting to keep the real top players
             optionalPlayerScores = [.. optionalPlayerScores
                 .Where(x => !string.IsNullOrEmpty(x.userId))
-                .Take(maxPlayers)
-                .OrderBy(x => x.score)];
+                .OrderByDescending(x => x.score)
+                .Take(maxPlayers)];
 
             var leaderboardEntries = optionalPlayerScores.Select((x, index) => generateLeaderboardEntry(x, index))?.ToArray();
 

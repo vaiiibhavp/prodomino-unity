@@ -107,23 +107,38 @@ public class UpdateLeaderboardScoreByMatchResultModule(ILogger<UpdateLeaderboard
 
         UpdateELO(ref playerMatchData, matchEMC, isVictory, configData.leaderboardConfig.maxEMCImpact, kFactor);
 
-        // Update club score if is victory and player is in a club
-        await UpdateClubScore(executionContext, _gameApiClient,
-            isVictory, playerMatchData.elo, configData, playerDataResponse, leaderboardId, clubIDKey, firebaseIDKey, firebaseIDTokenKey, firebaseRefreshTokenKey);
-
-        // Update leaderboard score
+        // Update leaderboard score first: it is the main purpose of this function, so a failure in the
+        // optional Firebase updates below (club, nationality) must never stop the score from being posted.
         var (leaderboardResult, newLeaderboardData) = await ModifyPlayerScore(executionContext, playerMatchData, leaderboardId, isVictory, configData, leaderboardData);
-        
+
         // Refresh the leaderboardData with the new one (score updated)
-        leaderboardData = newLeaderboardData ?? leaderboardData ?? new(); 
+        leaderboardData = newLeaderboardData ?? leaderboardData ?? new();
+
+        // Update club score if is victory and player is in a club (non-fatal)
+        try
+        {
+            await UpdateClubScore(executionContext, _gameApiClient,
+                isVictory, playerMatchData.elo, configData, playerDataResponse, leaderboardId, clubIDKey, firebaseIDKey, firebaseIDTokenKey, firebaseRefreshTokenKey);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to update club score for player {PlayerId}. The leaderboard score was still posted.", playerId);
+        }
 
         // Update analytics
         UpdateAnalytics(ref playerMatchData, ref playerAnalyticsData, leaderboardId, leaderboardData, resultPosition);
 
-        // Update nationality leaderboard score based on the match result
-        await UpdateNationalityLeaderboardScore(executionContext, _gameApiClient, 
-            playerNationalityData.nationalityType, leaderboardId, leaderboardData?.score ?? 0, 
-            _logger);
+        // Update nationality leaderboard score based on the match result (non-fatal)
+        try
+        {
+            await UpdateNationalityLeaderboardScore(executionContext, _gameApiClient,
+                playerNationalityData.nationalityType, leaderboardId, leaderboardData?.score ?? 0,
+                _logger);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to update nationality leaderboard for player {PlayerId}. The leaderboard score was still posted.", playerId);
+        }
 
         // Save updated player match data
         await UGSApiHelper.ProtectedSaveData(_gameApiClient, executionContext, 
@@ -307,9 +322,14 @@ public class UpdateLeaderboardScoreByMatchResultModule(ILogger<UpdateLeaderboard
         // Try to update the mas record of the player
         if (leaderboardData is not null && !string.IsNullOrEmpty(leaderboardId))
         {
+            analyticsData.leaderboardRecords ??= new();
             var leaderboardRecord = analyticsData.leaderboardRecords.FirstOrDefault(x => x.leaderboardId == leaderboardId);
             if (leaderboardRecord == null)
-                leaderboardRecord = new();
+            {
+                // Register the new record so the best score/tier is actually saved
+                leaderboardRecord = new() { leaderboardId = leaderboardId };
+                analyticsData.leaderboardRecords.Add(leaderboardRecord);
+            }
 
             if (leaderboardData.score > leaderboardRecord.higherScore)
                 leaderboardRecord.higherScore = leaderboardData.score;
