@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using ProDomino.GameSystem;
+using ProDomino.Shared.Responsive;
 using Timba.Patterns;
 using TMPro;
 using UnityEngine;
@@ -35,6 +36,31 @@ namespace ProDomino.Dashboard
 
             gameManager?.HandleOnSignIn(OnSignIn);
             gameManager?.HandleOnSignOut(OnSignOut);
+
+            ResponsiveLayout.Changing += OnLayoutChanging;
+            ResponsiveLayout.Changed += OnLayoutChanged;
+        }
+
+        private void OnDestroy()
+        {
+            ResponsiveLayout.Changing -= OnLayoutChanging;
+            ResponsiveLayout.Changed -= OnLayoutChanged;
+        }
+
+        // The mobile and desktop layouts place the sections differently, so a collapsed row is
+        // expanded before the switch and collapsed again (with the new spacing) after it.
+        private bool recollapseAfterLayoutChange;
+
+        private void OnLayoutChanging()
+        {
+            recollapseAfterLayoutChange = isCollapsed;
+            if (isCollapsed) SetRowCollapsed(false);
+        }
+
+        private void OnLayoutChanged()
+        {
+            if (recollapseAfterLayoutChange) SetRowCollapsed(true);
+            recollapseAfterLayoutChange = false;
         }
 
         private void OnEnable()

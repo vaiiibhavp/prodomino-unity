@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 2653893067173328493}
   - component: {fileID: 3781154299687059212}
   - component: {fileID: 6462859422683904674}
+  - component: {fileID: 1301513155972467072}
   m_Layer: 0
   m_Name: CompletedContainer
   m_TagString: Untagged
@@ -76,6 +77,73 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &1301513155972467072
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 141336100905334641}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 1
+  portrait:
+    anchorMin: {x: 0.5, y: 0.5}
+    anchorMax: {x: 0.5, y: 0.5}
+    pivot: {x: 0.5, y: 0.5}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 164, y: 60}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &695377596401094509
 GameObject:
   m_ObjectHideFlags: 0
@@ -88,6 +156,7 @@ GameObject:
   - component: {fileID: 4449927791418579597}
   - component: {fileID: 8079285492884335127}
   - component: {fileID: 2714999099615746945}
+  - component: {fileID: 7016544694871638425}
   m_Layer: 0
   m_Name: ClaimButton
   m_TagString: Untagged
@@ -197,6 +266,73 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &7016544694871638425
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 695377596401094509}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 1
+  portrait:
+    anchorMin: {x: 0.5, y: 0.5}
+    anchorMax: {x: 0.5, y: 0.5}
+    pivot: {x: 0.5, y: 0.5}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 164, y: 60}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &1590294846191743019
 GameObject:
   m_ObjectHideFlags: 0
@@ -206,6 +342,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 608588886333244851}
+  - component: {fileID: 1767027673107187698}
   m_Layer: 0
   m_Name: Col_Progress
   m_TagString: Untagged
@@ -234,6 +371,73 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1767027673107187698
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1590294846191743019}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 1
+  portrait:
+    anchorMin: {x: 0.02, y: 0}
+    anchorMax: {x: 0.72, y: 0.3}
+    pivot: {x: 0.5, y: 0.5}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &1596880258711113994
 GameObject:
   m_ObjectHideFlags: 0
@@ -318,6 +522,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6382846948590373368}
+  - component: {fileID: 7512966666002205175}
   m_Layer: 0
   m_Name: Col_Points
   m_TagString: Untagged
@@ -346,6 +551,73 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &7512966666002205175
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1807085691436930573}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 0
+  portrait:
+    anchorMin: {x: 0.57, y: 0}
+    anchorMax: {x: 0.71, y: 1}
+    pivot: {x: 0.5, y: 0.5}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 1
+  hideWithCanvasGroup: 1
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &2035899509363179571
 GameObject:
   m_ObjectHideFlags: 0
@@ -357,6 +629,7 @@ GameObject:
   - component: {fileID: 1333852581267407529}
   - component: {fileID: 1354178461764904400}
   - component: {fileID: 6603317085003402224}
+  - component: {fileID: 5420995531130828991}
   m_Layer: 0
   m_Name: NameLabel
   m_TagString: Untagged
@@ -483,6 +756,73 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &5420995531130828991
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2035899509363179571}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 3
+  portrait:
+    anchorMin: {x: 0, y: 0.5}
+    anchorMax: {x: 1, y: 0.5}
+    pivot: {x: 0, y: 0.5}
+    anchoredPosition: {x: 76, y: 14}
+    sizeDelta: {x: -80, y: 38}
+    fontSize: 28
+    fontSizeMin: 18
+    fontSizeMax: 28
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &2288200785037577843
 GameObject:
   m_ObjectHideFlags: 0
@@ -494,6 +834,7 @@ GameObject:
   - component: {fileID: 87162030108277133}
   - component: {fileID: 560279353153739079}
   - component: {fileID: 5180331200995159975}
+  - component: {fileID: 7569723432802823391}
   m_Layer: 0
   m_Name: RequirementLabel
   m_TagString: Untagged
@@ -620,6 +961,73 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &7569723432802823391
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2288200785037577843}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 3
+  portrait:
+    anchorMin: {x: 0, y: 0.5}
+    anchorMax: {x: 1, y: 0.5}
+    pivot: {x: 0, y: 0.5}
+    anchoredPosition: {x: 336, y: 4}
+    sizeDelta: {x: -340, y: 36}
+    fontSize: 22
+    fontSizeMin: 18
+    fontSizeMax: 22
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &3304360391762195059
 GameObject:
   m_ObjectHideFlags: 0
@@ -632,6 +1040,7 @@ GameObject:
   - component: {fileID: 4462098493247811698}
   - component: {fileID: 3929623101648217781}
   - component: {fileID: 316404152914064926}
+  - component: {fileID: 7412726117848095481}
   m_Layer: 5
   m_Name: Achiev_List_Container
   m_TagString: Untagged
@@ -737,6 +1146,73 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 2
+--- !u!114 &7412726117848095481
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3304360391762195059}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 1
+  portrait:
+    anchorMin: {x: 0.5, y: 0.5}
+    anchorMax: {x: 0.5, y: 0.5}
+    pivot: {x: 0.5, y: 0.5}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 150}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &3792070121345595972
 GameObject:
   m_ObjectHideFlags: 0
@@ -748,6 +1224,7 @@ GameObject:
   - component: {fileID: 1045000660478297322}
   - component: {fileID: 5824120400676098529}
   - component: {fileID: 1286235140524902926}
+  - component: {fileID: 8523615595562329809}
   m_Layer: 0
   m_Name: RowDivider
   m_TagString: Untagged
@@ -812,6 +1289,73 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8523615595562329809
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3792070121345595972}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 1
+  portrait:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 1, y: 0}
+    pivot: {x: 0.5, y: 0.5}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 2}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &4091530396492825581
 GameObject:
   m_ObjectHideFlags: 0
@@ -823,6 +1367,7 @@ GameObject:
   - component: {fileID: 2874018609111093408}
   - component: {fileID: 6419023766772658367}
   - component: {fileID: 905875420660234503}
+  - component: {fileID: 593836898755001666}
   m_Layer: 0
   m_Name: ProgressTrack
   m_TagString: Untagged
@@ -888,6 +1433,73 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &593836898755001666
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4091530396492825581}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 1
+  portrait:
+    anchorMin: {x: 0, y: 0.5}
+    anchorMax: {x: 0, y: 0.5}
+    pivot: {x: 0, y: 0.5}
+    anchoredPosition: {x: 80, y: 4}
+    sizeDelta: {x: 240, y: 12}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &4349638901216897464
 GameObject:
   m_ObjectHideFlags: 0
@@ -899,6 +1511,7 @@ GameObject:
   - component: {fileID: 5325177767902507970}
   - component: {fileID: 1263197788330909971}
   - component: {fileID: 7042450420057578574}
+  - component: {fileID: 81035688879441179}
   m_Layer: 0
   m_Name: AchievementIcon
   m_TagString: Untagged
@@ -963,6 +1576,73 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &81035688879441179
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4349638901216897464}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 1
+  portrait:
+    anchorMin: {x: 0, y: 0.5}
+    anchorMax: {x: 0, y: 0.5}
+    pivot: {x: 0, y: 0.5}
+    anchoredPosition: {x: 4, y: -10}
+    sizeDelta: {x: 56, y: 70}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &4467405174321866142
 GameObject:
   m_ObjectHideFlags: 0
@@ -1186,6 +1866,7 @@ GameObject:
   - component: {fileID: 887207680649546926}
   - component: {fileID: 4519672612291455143}
   - component: {fileID: 2303759538332749429}
+  - component: {fileID: 4241608500346366265}
   m_Layer: 0
   m_Name: ClaimedText
   m_TagString: Untagged
@@ -1312,6 +1993,73 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &4241608500346366265
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4901509689203777348}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 2
+  portrait:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 1, y: 1}
+    pivot: {x: 0.5, y: 0.5}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 20.400002
+    fontSizeMin: 30.6
+    fontSizeMax: 122.4
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &6062094944023448968
 GameObject:
   m_ObjectHideFlags: 0
@@ -1323,6 +2071,7 @@ GameObject:
   - component: {fileID: 7953060551123060663}
   - component: {fileID: 8193949793164614559}
   - component: {fileID: 8152097399725588872}
+  - component: {fileID: 3365450519416182709}
   m_Layer: 0
   m_Name: IncompletedContainer
   m_TagString: Untagged
@@ -1388,6 +2137,73 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &3365450519416182709
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6062094944023448968}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 1
+  portrait:
+    anchorMin: {x: 0.5, y: 0.5}
+    anchorMax: {x: 0.5, y: 0.5}
+    pivot: {x: 0.5, y: 0.5}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 164, y: 60}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &6384554105079767141
 GameObject:
   m_ObjectHideFlags: 0
@@ -1397,6 +2213,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3695658666801323212}
+  - component: {fileID: 8768271516730354294}
   m_Layer: 0
   m_Name: Col_Game
   m_TagString: Untagged
@@ -1425,6 +2242,73 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &8768271516730354294
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6384554105079767141}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 0
+  portrait:
+    anchorMin: {x: 0.43, y: 0}
+    anchorMax: {x: 0.57, y: 1}
+    pivot: {x: 0.5, y: 0.5}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 1
+  hideWithCanvasGroup: 1
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &6607283710644967042
 GameObject:
   m_ObjectHideFlags: 0
@@ -1509,6 +2393,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1746054825306168943}
+  - component: {fileID: 4855487724814478747}
   m_Layer: 0
   m_Name: Col_Info
   m_TagString: Untagged
@@ -1538,6 +2423,73 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &4855487724814478747
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7165649212166509288}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 1
+  portrait:
+    anchorMin: {x: 0.02, y: 0.3}
+    anchorMax: {x: 0.72, y: 1}
+    pivot: {x: 0.5, y: 0.5}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &7607891695378854087
 GameObject:
   m_ObjectHideFlags: 0
@@ -1549,6 +2501,7 @@ GameObject:
   - component: {fileID: 125532750937140986}
   - component: {fileID: 9176326726781681390}
   - component: {fileID: 4771527683323660135}
+  - component: {fileID: 2785780756234802889}
   m_Layer: 0
   m_Name: ClaimText
   m_TagString: Untagged
@@ -1675,6 +2628,73 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &2785780756234802889
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7607891695378854087}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 2
+  portrait:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 1, y: 1}
+    pivot: {x: 0.5, y: 0.5}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 21.25
+    fontSizeMin: 30.6
+    fontSizeMax: 122.4
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &7815301284455824039
 GameObject:
   m_ObjectHideFlags: 0
@@ -1686,6 +2706,7 @@ GameObject:
   - component: {fileID: 3372653911922468415}
   - component: {fileID: 7130684800042116976}
   - component: {fileID: 8200791786250557750}
+  - component: {fileID: 4379063051672057146}
   m_Layer: 0
   m_Name: DescLabel
   m_TagString: Untagged
@@ -1812,6 +2833,73 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &4379063051672057146
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7815301284455824039}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 3
+  portrait:
+    anchorMin: {x: 0, y: 0.5}
+    anchorMax: {x: 1, y: 0.5}
+    pivot: {x: 0, y: 0.5}
+    anchoredPosition: {x: 76, y: -22}
+    sizeDelta: {x: -80, y: 32}
+    fontSize: 21
+    fontSizeMin: 18
+    fontSizeMax: 21
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &7880728876131576101
 GameObject:
   m_ObjectHideFlags: 0
@@ -1821,6 +2909,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6242067142614730458}
+  - component: {fileID: 4732696594764884640}
   m_Layer: 0
   m_Name: Col_Action
   m_TagString: Untagged
@@ -1850,6 +2939,73 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &4732696594764884640
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7880728876131576101}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 1
+  portrait:
+    anchorMin: {x: 0.72, y: 0}
+    anchorMax: {x: 0.99, y: 1}
+    pivot: {x: 0.5, y: 0.5}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &8248781859287795734
 GameObject:
   m_ObjectHideFlags: 0
@@ -1861,6 +3017,7 @@ GameObject:
   - component: {fileID: 5278646826575287859}
   - component: {fileID: 9115281149476115848}
   - component: {fileID: 6627301962026078087}
+  - component: {fileID: 5564490421460977649}
   m_Layer: 0
   m_Name: InProgressText
   m_TagString: Untagged
@@ -1987,6 +3144,73 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &5564490421460977649
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8248781859287795734}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1032779cc1a4f0459e5a23c7c8aff50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProDomino.Shared::ProDomino.Shared.Responsive.ResponsiveElement
+  parts: 2
+  portrait:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 1, y: 1}
+    pivot: {x: 0.5, y: 0.5}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 20.400002
+    fontSizeMin: 30.6
+    fontSizeMax: 122.4
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  safeEdges: 0
+  visibility: 0
+  hideWithCanvasGroup: 0
+  portraitOnlyBehaviours: []
+  desktopOnlyBehaviours: []
+  desktop:
+    anchorMin: {x: 0, y: 0}
+    anchorMax: {x: 0, y: 0}
+    pivot: {x: 0, y: 0}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 0}
+    fontSize: 0
+    fontSizeMin: 0
+    fontSizeMax: 0
+    spacing: 0
+    padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    cellSize: {x: 0, y: 0}
+    gridSpacing: {x: 0, y: 0}
+    constraintCount: 0
+    minSize: {x: 0, y: 0}
+    preferredSize: {x: 0, y: 0}
+    flexibleSize: {x: 0, y: 0}
+    ignoreLayout: 0
+  desktopGroupAlpha: 1
+  desktopGroupInteractable: 1
+  desktopGroupBlocksRaycasts: 1
+  appliedState: -1
+  appliedInsets: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &8435360821250472893
 GameObject:
   m_ObjectHideFlags: 0

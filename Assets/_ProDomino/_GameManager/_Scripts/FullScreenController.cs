@@ -1,5 +1,6 @@
 using Cysharp.Threading.Tasks;
 using ProDomino.Shared;
+using ProDomino.Shared.Responsive;
 using UnityEngine;
 
 namespace ProDomino.GameSystem
@@ -44,6 +45,54 @@ namespace ProDomino.GameSystem
                 originalSize = innerScreenRectTransform.sizeDelta;
                 saved = true;
             }
+
+            ResponsiveLayout.Changing += OnLayoutChanging;
+            ResponsiveLayout.Changed += OnLayoutChanged;
+        }
+
+        private void OnDestroy()
+        {
+            ResponsiveLayout.Changing -= OnLayoutChanging;
+            ResponsiveLayout.Changed -= OnLayoutChanged;
+        }
+
+        // The mobile (portrait) layout gives the inner screen a different rect. Fullscreen is undone
+        // before the switch, the normal rect is saved again afterwards and fullscreen re-applied.
+        private bool isFullscreen;
+        private bool refullscreenAfterLayoutChange;
+
+        private void OnLayoutChanging()
+        {
+            refullscreenAfterLayoutChange = isFullscreen;
+            if (isFullscreen && saved && innerScreenRectTransform) RestoreRect();
+        }
+
+        private void OnLayoutChanged()
+        {
+            if (!innerScreenRectTransform) return;
+            originalAnchorMin = innerScreenRectTransform.anchorMin;
+            originalAnchorMax = innerScreenRectTransform.anchorMax;
+            originalPosition = innerScreenRectTransform.anchoredPosition;
+            originalSize = innerScreenRectTransform.sizeDelta;
+            saved = true;
+            if (refullscreenAfterLayoutChange) StretchRect();
+            refullscreenAfterLayoutChange = false;
+        }
+
+        private void StretchRect()
+        {
+            innerScreenRectTransform.anchorMin = Vector2.zero;
+            innerScreenRectTransform.anchorMax = Vector2.one;
+            innerScreenRectTransform.anchoredPosition = Vector2.zero;
+            innerScreenRectTransform.sizeDelta = Vector2.zero;
+        }
+
+        private void RestoreRect()
+        {
+            innerScreenRectTransform.anchorMin = originalAnchorMin;
+            innerScreenRectTransform.anchorMax = originalAnchorMax;
+            innerScreenRectTransform.anchoredPosition = originalPosition;
+            innerScreenRectTransform.sizeDelta = originalSize;
         }
 
         /// <summary>
@@ -66,8 +115,10 @@ namespace ProDomino.GameSystem
                 return;
             }
 
-            if (!innerScreenRectTransform || !backgroundCanvasGroup || IsBlocked) 
+            if (!innerScreenRectTransform || !backgroundCanvasGroup || IsBlocked)
                 return;
+
+            isFullscreen = fullscreen;
 
             if (fullscreen)
             {

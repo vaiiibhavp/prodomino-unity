@@ -129,11 +129,18 @@ namespace ProDomino.Dashboard.Editor
                 title.alignment = TextAlignmentOptions.Center;
                 title.textWrappingMode = TextWrappingModes.Normal;
                 title.lineSpacing = -4f;
-                TLCentered(title.rectTransform, 132f * S, 400f * W, 46f * S);
+                // Long friend names shrink to fit instead of spilling onto the badge or subtitle
+                title.enableAutoSizing = true;
+                title.fontSizeMax = 20f * S; title.fontSizeMin = 12f * S;
+                title.overflowMode = TextOverflowModes.Ellipsis;
+                TopStretched(title.rectTransform, 132f * S, 20f * W, 51.5f * S);
 
                 var subtitle = MakeText(panel, "Text_Subtitle", "Once accepted, you'll be able to play game.", Regular, 10f * S, TextMuted);
                 subtitle.alignment = TextAlignmentOptions.Center;
-                TLCentered(subtitle.rectTransform, 182f * S, 400f * W, 14f * S);
+                subtitle.enableAutoSizing = true;
+                subtitle.fontSizeMax = 10f * S; subtitle.fontSizeMin = 7f * S;
+                subtitle.overflowMode = TextOverflowModes.Ellipsis;
+                TopStretched(subtitle.rectTransform, 187f * S, 20f * W, 14.5f * S);
 
                 // Send Invitation, the only control that sends the request
                 var sendImg = MakeImage(panel, "Button_SendInvitation", goldBtn, Color.white, Image.Type.Sliced).GetComponent<Image>();
@@ -179,6 +186,15 @@ namespace ProDomino.Dashboard.Editor
             go.layer = 5;
             go.transform.SetParent(parent, false);
             return (RectTransform)go.transform;
+        }
+
+        // Top-anchored, stretched across the panel with side insets, so text follows the panel width (portrait shrinks it)
+        private static void TopStretched(RectTransform rt, float y, float inset, float h)
+        {
+            rt.anchorMin = new Vector2(0f, 1f); rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -y);
+            rt.sizeDelta = new Vector2(-2f * inset, h);
         }
 
         private static void NoNavigation(Selectable selectable)
