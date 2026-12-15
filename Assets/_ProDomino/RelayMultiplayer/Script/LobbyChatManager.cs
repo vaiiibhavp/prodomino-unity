@@ -29,6 +29,8 @@ namespace ProDomino.RelayMultiplayer
         [SerializeField] private float waitingTimeBetweenMessages = 1f;
         [SerializeField] private LobbyChatEntry[] lobbyChatEntries;
         [SerializeField] private InputActionReference sendAction;
+        [Tooltip("Avatar images next to the Chats title, filled with the configured players' profile pictures. Unused slots are hidden.")]
+        [SerializeField] private Image[] chatHeaderAvatars;
 
         private GameManager gameManager;
         private float lastMessageTime = 0;
@@ -171,12 +173,46 @@ namespace ProDomino.RelayMultiplayer
                 else
                     entry.SetActive(false); // Hide unused entries
             }
-            
+
+            UpdateChatHeaderAvatars();
+
             // Once all entries are configured, invoke the callback (use callback instead of async task to be used in Relay methods)
             if (onFinishConfigure is not null)
                 onFinishConfigure();
             else
                 Debug.LogWarning("onFinishConfigure action is null in LobbyChatManager.");
+        }
+
+        /// <summary>
+        /// Shows the active players' profile pictures in the avatar group next to the Chats title.
+        /// </summary>
+        private void UpdateChatHeaderAvatars()
+        {
+            if (chatHeaderAvatars is null or { Length: 0 })
+                return;
+
+            var sprites = lobbyChatEntries
+                .Where(entry => entry && entry.gameObject.activeSelf && entry.ProfileSprite)
+                .Select(entry => entry.ProfileSprite)
+                .ToArray();
+
+            for (int i = 0; i < chatHeaderAvatars.Length; i++)
+            {
+                var avatar = chatHeaderAvatars[i];
+                if (!avatar)
+                    continue;
+
+                bool hasSprite = i < sprites.Length;
+                if (hasSprite)
+                    avatar.sprite = sprites[i];
+
+                // Hide the whole slot (ring + mask), i.e. the avatar's ancestor that sits directly in the group's layout.
+                var group = avatar.GetComponentInParent<HorizontalLayoutGroup>(true);
+                var slot = avatar.transform;
+                while (group && slot.parent && slot.parent != group.transform)
+                    slot = slot.parent;
+                slot.gameObject.SetActive(hasSprite);
+            }
         }
 
         /// <summary>
