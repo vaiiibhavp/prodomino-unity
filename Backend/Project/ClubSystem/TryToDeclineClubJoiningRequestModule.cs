@@ -155,45 +155,53 @@ namespace Backend.ClubSystem
                     if (HasPermissiontoDecline(clubData, configData.clubsConfig, memberFirebaseID, toDeclineFirebaseID,
                         ref clubResponse.clubResponseCodeType, ref clubResponse.message))
                     {
-                        // Add the new member to the club
-                        var searchedApplicant = clubData.applicants.FirstOrDefault(x => x.unityID == toDeclineUserUnityID);
-                        if (searchedApplicant != null)
-                        {
-                            _logger.LogInformation($"Found applicant with Unity ID {toDeclineUserUnityID} in club {memberClubName} applicants list.");
-                            clubData.applicants.Remove(searchedApplicant);
-                        }
-                        else
-                            _logger.LogWarning($"Applicant with Unity ID {toDeclineUserUnityID} not found in club {memberClubName} applicants list.");
+                        // Remove the applicant on the latest club document so concurrent club updates (accepts, new requests,
+                        // match results...) are not overwritten. The permission check is repeated on that document.
+                        var deniedOnLatest = false;
+                        var (updateStatus, updatedClubData) = await FirebaseApiHelper.UpdateClubDocumentAsync(
+                            executionContext, _gameApiClient, memberFirebaseIDToken, memberFirebaseRefreshToken, memberClubName,
+                            applyChange: latestClubData =>
+                            {
+                                deniedOnLatest = !HasPermissiontoDecline(latestClubData, configData.clubsConfig, memberFirebaseID, toDeclineFirebaseID,
+                                    ref clubResponse.clubResponseCodeType, ref clubResponse.message);
+                                if (deniedOnLatest)
+                                    return null;
 
-                        // Build updateFields with the updated members list
-                        var updatedFields = new
-                        {
-                            applicants = FirebaseApiHelper.BuildFirestoreApplicantsArray(clubData.applicants),
-                            updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
-                        };
+                                var searchedApplicant = latestClubData.applicants.FirstOrDefault(x => x.unityID == toDeclineUserUnityID);
+                                if (searchedApplicant is null)
+                                {
+                                    // Already gone (accepted or declined by someone else): nothing to write
+                                    _logger.LogWarning($"Applicant with Unity ID {toDeclineUserUnityID} not found in club {memberClubName} applicants list.");
+                                    return null;
+                                }
 
-                        // Update club data in Firestore
-                        var updateResponse = await FirebaseApiHelper.PatchDocumentAsync(
-                            executionContext,
-                            _gameApiClient,
-                            collection: FirebaseApiHelper.clubsCollectionIdKey,
-                            documentId: memberClubName,
-                            documentFields: updatedFields,
-                            updateFieldPaths: ["applicants", "updatedAt"]
-                        );
+                                _logger.LogInformation($"Found applicant with Unity ID {toDeclineUserUnityID} in club {memberClubName} applicants list.");
+                                latestClubData.applicants.Remove(searchedApplicant);
+
+                                // Build updateFields with the updated applicants list
+                                return new ClubDocumentChange(new
+                                {
+                                    applicants = FirebaseApiHelper.BuildFirestoreApplicantsArray(latestClubData.applicants),
+                                    updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
+                                }, "applicants", "updatedAt");
+                            },
+                            logger: _logger);
 
                         // Log the result of the update operation
-                        if (!string.IsNullOrEmpty(updateResponse))
+                        if (updateStatus is ClubUpdateStatus.Updated || (updateStatus is ClubUpdateStatus.NoChange && !deniedOnLatest))
                         { 
                             _logger.LogInformation($"Club {memberClubName} declined applicant with id <b>{toDeclineFirebaseID}</b> successfully.");
 
                             // Fill the response
                             clubResponse.clubResponseCodeType = ClubResponseCodeType.Success;
-                            clubResponse.playerClubData = clubData;
+                            clubResponse.playerClubData = updatedClubData;
                         }
+                        else if (updateStatus is ClubUpdateStatus.NoChange)
+                            // The permission check failed on the latest club data; it filled the response code and message
+                            _logger.LogWarning($"User {memberFirebaseID} lacks permission to decline new members in the club '{memberClubName}'.");
                         else
                         { 
-                            _logger.LogError($"Failed to decline applicant with id {toDeclineFirebaseID} to club {memberClubName}.");
+                            _logger.LogError($"Failed to decline applicant with id {toDeclineFirebaseID} to club {memberClubName} ({updateStatus}).");
 
                             // Fill the response
                             clubResponse.clubResponseCodeType = ClubResponseCodeType.UnknownIssue;

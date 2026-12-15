@@ -427,7 +427,7 @@ namespace ProDomino.Dashboard.Editor
             Col(title, "Member_Name_Text (TMP)", 0.04f, 0.5f);
             Col(title, "Rank_Text (TMP)", 0.5f, 0.84f);
             Col(title, "Exclude_Text (TMP)", 0.84f, 1f);
-            Hide(title, "ID_Text (TMP)", "Achievements_Text (TMP)", "Member_Since_Text (TMP)");
+            Hide(title, "ID_Text (TMP)", "Achievements_Text (TMP)", "Member_Since_Text (TMP)", "Status_Text (TMP)", "First_Text (TMP)", "Second_Text (TMP)", "Third_Text (TMP)", "Fourth_Text (TMP)");
             ScaleFonts(title, 1.3f);
             Portrait(title).Spacing(0f);
             var content = Deep(members, "Content");
@@ -456,7 +456,7 @@ namespace ProDomino.Dashboard.Editor
             if (rank) Portrait(rank).Rect(new Vector2(0.68f, 0.5f), new Vector2(0.68f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(220f, 60f));
             var remove = row.Find("Club_RemoveMember_Button");
             if (remove) Portrait(remove).Rect(new Vector2(0.93f, 0.5f), new Vector2(0.93f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(64f, 64f));
-            foreach (var n in new[] { "User_ID_Text (TMP) (2)", "Achievement_Container", "Completed_Achie_Text (TMP)", "Date_Text (TMP)" })
+            foreach (var n in new[] { "User_ID_Text (TMP) (2)", "Achievement_Container", "Completed_Achie_Text (TMP)", "Date_Text (TMP)", "Status_Container", "Elo_Text (TMP)", "GamesPlayed_Text (TMP)", "First_Text (TMP)", "Second_Text (TMP)", "Third_Text (TMP)", "Fourth_Text (TMP)" })
             {
                 var c = row.Find(n);
                 if (c) Portrait(c).Show(ResponsiveElement.Visibility.DesktopOnly, true);

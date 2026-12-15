@@ -912,5 +912,45 @@ mergeInto(LibraryManager.library, {
         } catch (err) {
             unityInstance.SendMessage(parsedObjectName, parsedFallback, err.toString());
         }
+    },
+
+    // Reads status + lastHeartbeat of several users in one call and answers with a single JSON message:
+    // {"requestId":"...","users":{"<userId>":{"status":1,"lastHeartbeat":1700000000}, ...}}
+    GetUsersPresence: function (requestId, userIdsJson, objectName, callback, fallback) {
+        const parsedRequestId = UTF8ToString(requestId);
+        const parsedObjectName = UTF8ToString(objectName);
+        const parsedCallback = UTF8ToString(callback);
+        const parsedFallback = UTF8ToString(fallback);
+
+        try {
+            if (!window.firebaseDatabase) {
+                unityInstance.SendMessage(parsedObjectName, parsedFallback, "Firebase not initialized");
+                return;
+            }
+
+            const userIds = (JSON.parse(UTF8ToString(userIdsJson)) || [])
+                .filter(id => typeof id === "string" && id.trim() !== "");
+            const usersRef = window.firebaseDatabase.ref("users");
+
+            // Only the two presence fields are read, not the whole user node
+            const reads = userIds.map(id => Promise.all([
+                    usersRef.child(id).child("status").once("value"),
+                    usersRef.child(id).child("lastHeartbeat").once("value")
+                ])
+                .then(([status, lastHeartbeat]) => [id, { status: status.val() || 0, lastHeartbeat: lastHeartbeat.val() || 0 }])
+                .catch(() => [id, { status: 0, lastHeartbeat: 0 }]));
+
+            Promise.all(reads)
+                .then(entries => {
+                    const users = {};
+                    entries.forEach(([id, data]) => { users[id] = data; });
+                    unityInstance.SendMessage(parsedObjectName, parsedCallback, JSON.stringify({ requestId: parsedRequestId, users: users }));
+                })
+                .catch(err => {
+                    unityInstance.SendMessage(parsedObjectName, parsedFallback, err.message || "RTDB error");
+                });
+        } catch (err) {
+            unityInstance.SendMessage(parsedObjectName, parsedFallback, err.toString());
+        }
     }
 });

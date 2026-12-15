@@ -187,46 +187,60 @@ namespace Backend.ClubSystem
                             } else
                                 _logger.LogWarning($"Failed to get the best leaderboard score for leaderboard id '{bestLeaderboardId}'. Setting score to 0.");
 
-                            // Add the new member to the club
-                            clubData.applicants.Add(new FirestoreClubData.ApplicantData
-                            {
-                                firebaseID = playerFirebaseID,
-                                unityID = playerId,
-                                applicantName = username,
-                                profileIconId = optionalIconID ?? playerProfileData?.profileIconID ?? string.Empty,
-                                eloRating = playerMatchData?.elo ?? 0,
-                                bestLeaderboardTier = bestLeaderboardTier,
-                                bestLeaderboardScore = bestLeaderboardScore,
-                            });
+                            // Add the applicant on the latest club document so concurrent club updates (accepts, declines,
+                            // match results...) are not overwritten. The checks are repeated on that document.
+                            var (updateStatus, updatedClubData) = await FirebaseApiHelper.UpdateClubDocumentAsync(
+                                executionContext, _gameApiClient, playerFirebaseIDToken, playerFirebaseRefreshToken, toRequestClubName,
+                                applyChange: latestClubData =>
+                                {
+                                    // If the user has already sent a joining request to the expected club, avoid sending another one
+                                    if (latestClubData.applicants.Any(x => x.unityID == playerId))
+                                    {
+                                        clubResponse.clubResponseCodeType = ClubResponseCodeType.AlreadyRequested;
+                                        clubResponse.message = "You have already sent a joining request to this club.";
+                                        return null;
+                                    }
 
-                            // Build updateFields with the updated members list
-                            var updatedFields = new
-                            {
-                                applicants = FirebaseApiHelper.BuildFirestoreApplicantsArray(clubData.applicants),
-                                updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
-                            };
+                                    if (!HasFreeSpace(latestClubData, configData.clubsConfig, playerFirebaseID,
+                                        ref clubResponse.clubResponseCodeType, ref clubResponse.message))
+                                        return null;
 
-                            // Update club data in Firestore
-                            var updateResponse = await FirebaseApiHelper.PatchDocumentAsync(
-                                executionContext,
-                                _gameApiClient,
-                                collection: FirebaseApiHelper.clubsCollectionIdKey,
-                                documentId: toRequestClubName,
-                                documentFields: updatedFields,
-                                updateFieldPaths: ["applicants", "updatedAt"]
-                            );
+                                    // Add the new applicant to the club
+                                    latestClubData.applicants.Add(new FirestoreClubData.ApplicantData
+                                    {
+                                        firebaseID = playerFirebaseID,
+                                        unityID = playerId,
+                                        applicantName = username,
+                                        profileIconId = optionalIconID ?? playerProfileData?.profileIconID ?? string.Empty,
+                                        eloRating = playerMatchData?.elo ?? 0,
+                                        bestLeaderboardTier = bestLeaderboardTier,
+                                        bestLeaderboardScore = bestLeaderboardScore,
+                                    });
+
+                                    // Build updateFields with the updated applicants list
+                                    return new ClubDocumentChange(new
+                                    {
+                                        applicants = FirebaseApiHelper.BuildFirestoreApplicantsArray(latestClubData.applicants),
+                                        updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
+                                    }, "applicants", "updatedAt");
+                                },
+                                logger: _logger);
 
                             // Log the result of the update operation
-                            if (!string.IsNullOrEmpty(updateResponse))
+                            if (updateStatus is ClubUpdateStatus.Updated)
                             {
                                 _logger.LogInformation($"Send joining request from applicant with id <b>{playerFirebaseID}</b> Club {toRequestClubName} successfully.");
 
                                 // Fill the response
                                 clubResponse.clubResponseCodeType = ClubResponseCodeType.Success;
-                                clubResponse.playerClubData = clubData;
-                            } else
+                                clubResponse.playerClubData = updatedClubData;
+                            }
+                            else if (updateStatus is ClubUpdateStatus.NoChange)
+                                // A check failed on the latest club data; it filled the response code and message
+                                _logger.LogWarning($"User {playerFirebaseID} cannot send a joining request to the club {toRequestClubName}. Reason: {clubResponse.message}");
+                            else
                             {
-                                _logger.LogError($"Failed to add member with id {playerFirebaseID} to club {toRequestClubName}.");
+                                _logger.LogError($"Failed to add member with id {playerFirebaseID} to club {toRequestClubName} ({updateStatus}).");
 
                                 // Fill the response
                                 clubResponse.clubResponseCodeType = ClubResponseCodeType.UnknownIssue;

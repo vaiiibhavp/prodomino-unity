@@ -5,6 +5,7 @@ using ProDomino.Authentication;
 using ProDomino.GameSystem;
 using ProDomino.Shared;
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using TMPro;
@@ -33,6 +34,21 @@ namespace ProDomino.ClubSystem
         [SerializeField] private Image playerImage;
         [SerializeField] private Image rankImage;
         [SerializeField] private Image[] achievementsImages;
+
+        [Header("Player Stats")]
+        [SerializeField] private TMP_Text eloLabel;
+        [SerializeField] private TMP_Text gamesPlayedLabel;
+        [Tooltip("1st, 2nd, 3rd and 4th place finishes, in that order.")]
+        [SerializeField] private TMP_Text[] placementLabels;
+
+        [Header("Online Status (WebGL only)")]
+        [SerializeField] private GameObject statusContainer;
+        [SerializeField] private TMP_Text statusLabel;
+        [SerializeField] private Image statusDot;
+        [SerializeField] private Color onlineColor = new(0.30f, 0.85f, 0.39f, 1f);
+        [SerializeField] private Color offlineColor = new(0.55f, 0.57f, 0.62f, 1f);
+
+        private const string NoDataText = "—";
 
         private AuthManager authManager;
         private DictionaryService dictionaryService;
@@ -107,11 +123,39 @@ namespace ProDomino.ClubSystem
             else
                 Debug.LogError("Ranking Label is not assigned in the inspector.", this);
 
-            // Set the name of the player
+            // Set the name of the player, marking the current player's own row
             if (playerNameLabel)
-                playerNameLabel.text = MemberData?.memberName ?? string.Empty;
+            {
+                var isCurrentPlayer = MemberData is { unityMemberId: { Length: > 0 } memberId } && CurrentPlayerMemberData?.unityMemberId == memberId;
+                playerNameLabel.text = (MemberData?.memberName ?? string.Empty) + (isCurrentPlayer ? " (You)" : string.Empty);
+            }
             else
                 Debug.LogError("Player Name Label is not assigned in the inspector.", this);
+
+            // Competitive stats are copied into the member entry by the backend after each match (and on joining).
+            // Members whose stats were never copied show "no data" instead of a misleading 0.
+            var hasStats = MemberData is { HasStats: true };
+            string StatText(int value) => hasStats ? value.ToString(CultureInfo.InvariantCulture) : NoDataText;
+
+            if (eloLabel)
+                eloLabel.text = StatText(MemberData?.eloRating ?? 0);
+            else
+                Debug.LogError("Elo Label is not assigned in the inspector.", this);
+
+            if (gamesPlayedLabel)
+                gamesPlayedLabel.text = StatText(MemberData?.gamesPlayed ?? 0);
+            else
+                Debug.LogError("Games Played Label is not assigned in the inspector.", this);
+
+            if (placementLabels is { Length: > 0 })
+            {
+                int[] placements = { MemberData?.firstPlaceCount ?? 0, MemberData?.secondPlaceCount ?? 0, MemberData?.thirdPlaceCount ?? 0, MemberData?.fourthPlaceCount ?? 0 };
+                for (var i = 0; i < placementLabels.Length; i++)
+                    if (placementLabels[i])
+                        placementLabels[i].text = i < placements.Length ? StatText(placements[i]) : NoDataText;
+            }
+            else
+                Debug.LogError("Placement Labels are not assigned in the inspector.", this);
 
             // Set the Unity member ID
             if (idLabel)
@@ -119,15 +163,11 @@ namespace ProDomino.ClubSystem
             else
                 Debug.LogError("ID Label is not assigned in the inspector.", this);
 
-            // Shows joined date in dd/MM/yyyy format
+            // Shows joined date like "12 Mar 2026", or a dash when the date is missing
             if (joinedDate)
-            { 
-                // Convert Unix timestamp (seconds) to DateTime
-                var joinedDateTime = MemberData != null ? DateTimeOffset.FromUnixTimeSeconds(MemberData.joinedDate).UtcDateTime : DateTime.MinValue;
-
-                // Format as dd/MM/yyyy
-                joinedDate.text = joinedDateTime.ToString("dd/MM/yyyy");
-            }
+                joinedDate.text = MemberData is { joinedDate: > 0 }
+                    ? DateTimeOffset.FromUnixTimeSeconds(MemberData.joinedDate).ToLocalTime().ToString("dd MMM yyyy", CultureInfo.InvariantCulture)
+                    : NoDataText;
             else
                 Debug.LogError("Joined Date Label is not assigned in the inspector.", this);
 
@@ -211,6 +251,28 @@ namespace ProDomino.ClubSystem
                 openRemoveMemberPopUpButton.gameObject.SetActive(shouldShowRemoveButton);
             else
                 Debug.LogError("Remove Member Button is not assigned in the inspector.", this);
+        }
+
+        /// <summary>
+        /// Shows the member as Online (green dot) or Offline (grey dot).
+        /// The status is hidden on platforms without presence data (non-WebGL builds).
+        /// </summary>
+        /// <param name="isOnline">Whether the member has a live session heartbeat.</param>
+        internal void SetOnlineStatus(bool isOnline)
+        {
+            if (!statusContainer)
+            {
+                Debug.LogError("Status Container is not assigned in the inspector.", this);
+                return;
+            }
+
+            statusContainer.SetActive(GameManager.IsPresenceSupported);
+
+            if (statusLabel)
+                statusLabel.text = isOnline ? "Online" : "Offline";
+
+            if (statusDot)
+                statusDot.color = isOnline ? onlineColor : offlineColor;
         }
 
         /// <summary>

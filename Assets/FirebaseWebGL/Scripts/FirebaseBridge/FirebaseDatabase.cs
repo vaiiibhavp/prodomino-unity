@@ -217,6 +217,13 @@ namespace FirebaseWebGL.Scripts.FirebaseBridge
         public static extern void CountActivePlayers(int windowSeconds, string objectName, string callback, string fallback);
 
         /// <summary>
+        /// Reads status and lastHeartbeat of every user in <paramref name="userIdsJson"/> (JSON string array) in one call.
+        /// The callback receives {"requestId":"...","users":{"id":{"status":1,"lastHeartbeat":123}}}.
+        /// </summary>
+        [DllImport("__Internal")]
+        public static extern void GetUsersPresence(string requestId, string userIdsJson, string objectName, string callback, string fallback);
+
+        /// <summary>
         /// Calls the WebGL .jslib search function, sending the search text and RTDB URL.
         /// Handles JS → C# callbacks and returns results via the provided delegates.
         /// </summary>

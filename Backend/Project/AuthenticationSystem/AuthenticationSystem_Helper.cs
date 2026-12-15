@@ -447,71 +447,44 @@ namespace Backend.AuthenticationSystem
                 return;
             }
 
-            // Create the path used in Firestore to get the club data
-            var clubDataJson = await FirebaseApiHelper.GetDocumentAsync
-                (firebaseAuthResponseData.idToken,
-                firebaseAuthResponseData.refreshToken,
-                collection: FirebaseApiHelper.clubsCollectionIdKey,
-                documentId: clubName,
+            // Rename the member on the latest club document so concurrent club updates are not overwritten
+            var (status, _) = await FirebaseApiHelper.UpdateClubDocumentAsync(
+                executionContext, gameApiClient, firebaseAuthResponseData.idToken, firebaseAuthResponseData.refreshToken, clubName,
+                applyChange: clubData =>
+                {
+                    // Try to get the member data of the user in the club data using the firebase ID
+                    var ourMemberData = clubData.members.FirstOrDefault(x => x.firebaseMemberId == firebaseAuthResponseData.localId);
+                    if (ourMemberData is null)
+                    {
+                        _logger?.LogWarning("Target member {UserID} not found in club data.", firebaseAuthResponseData.localId);
+                        return null;
+                    }
+
+                    // Check if the username is already the same
+                    if (ourMemberData.memberName == username)
+                    {
+                        _logger?.LogInformation("Member {UserID} already has the username {username}. No update needed.", firebaseAuthResponseData.localId, username);
+                        return null;
+                    }
+
+                    // Override the member name with the new username (Firestore payload replaces the entire array)
+                    ourMemberData.memberName = username;
+                    return new ClubDocumentChange(new
+                    {
+                        members = FirebaseApiHelper.BuildFirestoreMembersArray(clubData.members),
+                        updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
+                    }, "members", "updatedAt");
+                },
                 logger: _logger);
 
-            // Check if the club data exists
-            var clubData = !string.IsNullOrEmpty(clubDataJson)
-                ? FirestoreClubData.ParseClubData(clubDataJson)
-                : null;
-
-            // If the club data doesn't exist, log a warning and return
-            if (clubData is null)
-            {
-                _logger?.LogWarning("Club {clubName} does not exist.",
-                    clubName);
-                return;
-            }
-
-            // Try to get the member data of the user in the club data using the firebase ID, if it doesn't exist log a warning and return
-            var ourMemberData = clubData.members.FirstOrDefault(x => x.firebaseMemberId == firebaseAuthResponseData.localId);
-            if (ourMemberData is null)
-            {
-                _logger?.LogWarning("Target member {firebaseAuthResponseData.localId} not found in club data.",
-                    firebaseAuthResponseData.localId);
-                return;
-            }
-
-            // Check if the username is already the same
-            if (ourMemberData.memberName == username)
-            {
-                _logger?.LogInformation("Member {firebaseAuthResponseData.localId} already has the username {username}. No update needed.",
-                    firebaseAuthResponseData.localId, username);
-                return;
-            }
-
-            // Override the member name with the new username
-            ourMemberData.memberName = username;
-
-            // Build Firestore update payload (replaces entire array)
-            var updatedFields = new
-            {
-                members = FirebaseApiHelper.BuildFirestoreMembersArray(clubData.members),
-                updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
-            };
-
-            // Send update request to Firestore
-            var updateResponse = await FirebaseApiHelper.PatchDocumentAsync(
-                executionContext,
-                gameApiClient,
-                FirebaseApiHelper.clubsCollectionIdKey,
-                clubName,
-                updatedFields,
-                updateFieldPaths: ["members", "updatedAt"]
-            );
-
             // Log the result of the update operation
-            if (!string.IsNullOrEmpty(updateResponse))
-                _logger?.LogInformation("Club {clubName} updated member with id <b>{firebaseAuthResponseData.localId}</b> with new name {username} successfully.",
+            if (status is ClubUpdateStatus.Updated)
+                _logger?.LogInformation("Club {clubName} updated member with id <b>{UserID}</b> with new name {username} successfully.",
                     clubName, firebaseAuthResponseData.localId, username);
-            else
-                _logger?.LogError("Failed to update member with id {firebaseAuthResponseData.localId} to new name {username}.",
-                    firebaseAuthResponseData.localId, username);
+            else if (status is ClubUpdateStatus.NotFound)
+                _logger?.LogWarning("Club {clubName} does not exist.", clubName);
+            else if (status is not ClubUpdateStatus.NoChange)
+                _logger?.LogError("Failed to update member with id {UserID} to new name {username}.", firebaseAuthResponseData.localId, username);
         }
 
         /// <summary>
@@ -575,71 +548,44 @@ namespace Backend.AuthenticationSystem
                 return;
             }
 
-            // Create the path used in Firestore to get the club data
-            var clubDataJson = await FirebaseApiHelper.GetDocumentAsync
-                (firebaseLookUpResponseData.idToken,
-                firebaseLookUpResponseData.refreshToken,
-                collection: FirebaseApiHelper.clubsCollectionIdKey,
-                documentId: clubName,
+            // Rename the member on the latest club document so concurrent club updates are not overwritten
+            var (status, _) = await FirebaseApiHelper.UpdateClubDocumentAsync(
+                executionContext, gameApiClient, firebaseLookUpResponseData.idToken, firebaseLookUpResponseData.refreshToken, clubName,
+                applyChange: clubData =>
+                {
+                    // Try to get the member data of the user in the club data using the firebase ID
+                    var ourMemberData = clubData.members.FirstOrDefault(x => x.firebaseMemberId == user.localId);
+                    if (ourMemberData is null)
+                    {
+                        _logger?.LogWarning("Target member {UserID} not found in club data.", user.localId);
+                        return null;
+                    }
+
+                    // Check if the username is already the same
+                    if (ourMemberData.memberName == username)
+                    {
+                        _logger?.LogInformation("Member {UserID} already has the username {username}. No update needed.", user.localId, username);
+                        return null;
+                    }
+
+                    // Override the member name with the new username (Firestore payload replaces the entire array)
+                    ourMemberData.memberName = username;
+                    return new ClubDocumentChange(new
+                    {
+                        members = FirebaseApiHelper.BuildFirestoreMembersArray(clubData.members),
+                        updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
+                    }, "members", "updatedAt");
+                },
                 logger: _logger);
 
-            // Check if the club data exists
-            var clubData = !string.IsNullOrEmpty(clubDataJson)
-                ? FirestoreClubData.ParseClubData(clubDataJson)
-                : null;
-
-            // If the club data doesn't exist, log a warning and return
-            if (clubData is null)
-            {
-                _logger?.LogWarning("Club {clubName} does not exist.",
-                    clubName);
-                return;
-            }
-
-            // Try to get the member data of the user in the club data using the firebase ID, if it doesn't exist log a warning and return
-            var ourMemberData = clubData.members.FirstOrDefault(x => x.firebaseMemberId == user.localId);
-            if (ourMemberData is null)
-            {
-                _logger?.LogWarning("Target member {UserID} not found in club data.",
-                    user.localId);
-                return;
-            }
-
-            // Check if the username is already the same
-            if (ourMemberData.memberName == username)
-            {
-                _logger?.LogInformation("Member {UserID} already has the username {username}. No update needed.",
-                    user.localId, username);
-                return;
-            }
-
-            // Override the member name with the new username
-            ourMemberData.memberName = username;
-
-            // Build Firestore update payload (replaces entire array)
-            var updatedFields = new
-            {
-                members = FirebaseApiHelper.BuildFirestoreMembersArray(clubData.members),
-                updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
-            };
-
-            // Send update request to Firestore
-            var updateResponse = await FirebaseApiHelper.PatchDocumentAsync(
-                executionContext,
-                gameApiClient,
-                FirebaseApiHelper.clubsCollectionIdKey,
-                clubName,
-                updatedFields,
-                updateFieldPaths: ["members", "updatedAt"]
-            );
-
             // Log the result of the update operation
-            if (!string.IsNullOrEmpty(updateResponse))
-                _logger?.LogInformation("Club {clubName} updated member with id <b>{firebaseAuthResponseData.localId}</b> with new name {username} successfully.",
+            if (status is ClubUpdateStatus.Updated)
+                _logger?.LogInformation("Club {clubName} updated member with id <b>{UserID}</b> with new name {username} successfully.",
                     clubName, user.localId, username);
-            else
-                _logger?.LogError("Failed to update member with id {firebaseAuthResponseData.localId} to new name {username}.",
-                    user.localId, username);
+            else if (status is ClubUpdateStatus.NotFound)
+                _logger?.LogWarning("Club {clubName} does not exist.", clubName);
+            else if (status is not ClubUpdateStatus.NoChange)
+                _logger?.LogError("Failed to update member with id {UserID} to new name {username}.", user.localId, username);
         }
         #endregion
 

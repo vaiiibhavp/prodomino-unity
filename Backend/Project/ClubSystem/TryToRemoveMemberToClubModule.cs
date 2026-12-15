@@ -180,58 +180,70 @@ namespace Backend.ClubSystem
                             dataToUpdate[analyticsKey] = toRemoveAnalyticsData;
                         }
 
-                        // Update the club reference in the new member data
-                        await UGSApiHelper.ProtectedSaveData(_gameApiClient, executionContext, dataToUpdate, customID: null,
-                            alternativePlayerID: toRemoveUserUnityID); // Load data of the user to remove
+                        // Update the club reference in the removed member data
+                        Task SaveRemovedMemberDataAsync() => UGSApiHelper.ProtectedSaveData(_gameApiClient, executionContext, dataToUpdate, customID: null,
+                            alternativePlayerID: toRemoveUserUnityID); // Save data of the user to remove
 
-                        var shouldDestroyClub = false;
-                        if (clubData.members.Any(x => x.firebaseMemberId == toRemoveFirebaseID && x.rank is ClubRanksTypes.GuildMaster))
-                        {
-                            var oldestMember = clubData.members
-                                .Where(x => x.firebaseMemberId != toRemoveFirebaseID)
-                                .OrderBy(x => x.joinedDate)
-                                .FirstOrDefault();
-
-                            if (oldestMember != null)
-                            {
-                                oldestMember.rank = ClubRanksTypes.GuildMaster;
-                                _logger.LogInformation($"The member {oldestMember.firebaseMemberId} is now the new Guild Master of the club {memberClubName}.");
-                            } 
-                            else
-                            { 
-                                _logger.LogWarning($"The club {memberClubName} has no more members after removing the Guild Master {toRemoveFirebaseID}. The club will have no Guild Master.");
-                                shouldDestroyClub = true;
-                            }
-                        }
-
-                        // Remove the new member to the club
-                        clubData.members.RemoveAll(x => x.firebaseMemberId == toRemoveFirebaseID);
+                        var shouldDestroyClub = clubData.members.Any(x => x.firebaseMemberId == toRemoveFirebaseID && x.rank is ClubRanksTypes.GuildMaster)
+                            && !clubData.members.Any(x => x.firebaseMemberId != toRemoveFirebaseID);
+                        if (shouldDestroyClub)
+                            _logger.LogWarning($"The club {memberClubName} has no more members after removing the Guild Master {toRemoveFirebaseID}. The club will have no Guild Master.");
 
                         // Check if the club should be destroyed (no more members)
                         if (!shouldDestroyClub)
                         { 
-                            // Build updateFields with the updated members list
-                            var updatedFields = new
-                            {
-                                members = FirebaseApiHelper.BuildFirestoreMembersArray(clubData.members),
-                                updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
-                            };
+                            // Remove the member on the latest club document so concurrent club updates (match results, joins...)
+                            // are not overwritten. The permission check and Guild Master hand-over are repeated on that document.
+                            var alreadyRemoved = false;
+                            var (updateStatus, updatedClubData) = await FirebaseApiHelper.UpdateClubDocumentAsync(
+                                executionContext, _gameApiClient, memberFirebaseIDToken, memberFirebaseRefreshToken, memberClubName,
+                                applyChange: latestClubData =>
+                                {
+                                    if (!latestClubData.members.Any(x => x.firebaseMemberId == toRemoveFirebaseID))
+                                    {
+                                        alreadyRemoved = true;
+                                        return null;
+                                    }
 
-                            // Update club data in Firestore
-                            var updateResponse = await FirebaseApiHelper.PatchDocumentAsync(
-                                executionContext,
-                                _gameApiClient,
-                                collection: FirebaseApiHelper.clubsCollectionIdKey,
-                                documentId: memberClubName,
-                                documentFields: updatedFields,
-                                updateFieldPaths: ["members", "updatedAt"]
-                            );
+                                    alreadyRemoved = false;
+                                    if (!HasPermissionToRemove(toRemoveAnalyticsData, latestClubData, configData.clubsConfig, memberFirebaseID, toRemoveFirebaseID,
+                                        ref clubResponse.clubResponseCodeType, ref clubResponse.message))
+                                        return null;
+
+                                    if (latestClubData.members.Any(x => x.firebaseMemberId == toRemoveFirebaseID && x.rank is ClubRanksTypes.GuildMaster))
+                                    {
+                                        var oldestMember = latestClubData.members
+                                            .Where(x => x.firebaseMemberId != toRemoveFirebaseID)
+                                            .OrderBy(x => x.joinedDate)
+                                            .FirstOrDefault();
+
+                                        if (oldestMember != null)
+                                        {
+                                            oldestMember.rank = ClubRanksTypes.GuildMaster;
+                                            _logger.LogInformation($"The member {oldestMember.firebaseMemberId} is now the new Guild Master of the club {memberClubName}.");
+                                        }
+                                    }
+
+                                    // Remove the member from the club
+                                    latestClubData.members.RemoveAll(x => x.firebaseMemberId == toRemoveFirebaseID);
+
+                                    // Build updateFields with the updated members list
+                                    return new ClubDocumentChange(new
+                                    {
+                                        members = FirebaseApiHelper.BuildFirestoreMembersArray(latestClubData.members),
+                                        updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
+                                    }, "members", "updatedAt");
+                                },
+                                logger: _logger);
 
                             // Log the result of the update operation
-                            if (!string.IsNullOrEmpty(updateResponse))
+                            if (updateStatus is ClubUpdateStatus.Updated || (updateStatus is ClubUpdateStatus.NoChange && alreadyRemoved))
                             { 
+                                await SaveRemovedMemberDataAsync();
+
                                 _logger.LogInformation($"Club {memberClubName} removed member with id {toRemoveFirebaseID} successfully.");
                                 clubResponse.clubResponseCodeType = ClubResponseCodeType.Success;
+                                clubResponse.playerClubData = updatedClubData;
 
                                 if (memberFirebaseID == toRemoveFirebaseID)
                                 {
@@ -240,13 +252,18 @@ namespace Backend.ClubSystem
                                     _logger.LogInformation($"User {memberFirebaseID} removed himself from the club {memberClubName}.");
                                 }
                             }
+                            else if (updateStatus is ClubUpdateStatus.NoChange)
+                                // The permission check failed on the latest club data; it filled the response code and message
+                                _logger.LogWarning($"Member with id {toRemoveFirebaseID} was not removed from club {memberClubName}: {clubResponse.message}");
                             else
-                                _logger.LogError($"Failed to remove member with id {toRemoveFirebaseID} to club {memberClubName}.");
+                                _logger.LogError($"Failed to remove member with id {toRemoveFirebaseID} to club {memberClubName} ({updateStatus}).");
                         }
 
                         // If the club has no more members, delete it
                         else
                         {
+                            await SaveRemovedMemberDataAsync();
+
                             // Delete the club document from Firestore
                             var deleteResponse = await FirebaseApiHelper.DeleteDocumentAsync(
                                 executionContext,

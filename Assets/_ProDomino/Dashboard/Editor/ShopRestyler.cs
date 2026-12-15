@@ -647,11 +647,17 @@ namespace ProDomino.Dashboard.Editor
                 // Title / Header Text: "You will purchase tokens" (or "You will purchase {item}\nfor {tokens} tokens")
                 var popupHeaderTmp = CreateExplicitText(modal, "ConfirmPurchase_HeaderText", "You will purchase tokens", fBold, 19f, Color.white, TextAlignmentOptions.Center);
                 var pHeaderRt = popupHeaderTmp.GetComponent<RectTransform>();
-                pHeaderRt.anchorMin = new Vector2(0.5f, 1f);
-                pHeaderRt.anchorMax = new Vector2(0.5f, 1f);
+                // Stretched between the side insets (clear of the close button) so long cosmetic names wrap and
+                // shrink inside the card instead of running past it; ends above the preview box (top at 126)
+                pHeaderRt.anchorMin = new Vector2(0f, 1f);
+                pHeaderRt.anchorMax = new Vector2(1f, 1f);
                 pHeaderRt.pivot = new Vector2(0.5f, 1f);
-                pHeaderRt.anchoredPosition = new Vector2(0f, -34f);
-                pHeaderRt.sizeDelta = new Vector2(480f, 56f);
+                pHeaderRt.anchoredPosition = new Vector2(0f, -30f);
+                pHeaderRt.sizeDelta = new Vector2(-112f, 88f);
+                popupHeaderTmp.textWrappingMode = TextWrappingModes.Normal;
+                popupHeaderTmp.enableAutoSizing = true;
+                popupHeaderTmp.fontSizeMax = 19f; popupHeaderTmp.fontSizeMin = 13f;
+                popupHeaderTmp.overflowMode = TextOverflowModes.Ellipsis;
 
                 // Preview Box (170 x 110, Red Outline Border)
                 var previewBox = CreateExplicitRect(modal, "PreviewBox", 0.5f, 0.5f, 0.5f, 0.5f);
@@ -689,6 +695,7 @@ namespace ProDomino.Dashboard.Editor
                 confirmImg.type = Image.Type.Sliced;
 
                 var confirmTmp = CreateExplicitText(btnConfirmGo, "Text", "Purchase", fBold, 14.5f, Hex("#050811"), TextAlignmentOptions.Center);
+                FitButtonLabel(confirmTmp); // "Earn via achievements" / "Not enough tokens" are wider than the button
                 var confirmBtn = btnConfirmGo.gameObject.AddComponent<Button>();
                 var confirmCustomBtn = btnConfirmGo.gameObject.AddComponent<CustomButtonUI>();
                 var confSo = new SerializedObject(confirmCustomBtn);
@@ -707,6 +714,7 @@ namespace ProDomino.Dashboard.Editor
                 cancelImg.type = Image.Type.Sliced;
 
                 var cancelTmp = CreateExplicitText(btnCancelGo, "Text", "Cancel", fBold, 14.5f, Hex("#FFA000"), TextAlignmentOptions.Center);
+                FitButtonLabel(cancelTmp);
                 var cancelBtn = btnCancelGo.gameObject.AddComponent<Button>();
                 var cancelCustomBtn = btnCancelGo.gameObject.AddComponent<CustomButtonUI>();
                 var cSo = new SerializedObject(cancelCustomBtn);
@@ -1005,6 +1013,17 @@ namespace ProDomino.Dashboard.Editor
             tmp.alignment = align;
             tmp.raycastTarget = false;
             return tmp;
+        }
+
+        // One line, padded off the button edges, shrinking for labels longer than the button
+        private static void FitButtonLabel(TMP_Text tmp)
+        {
+            var rt = tmp.rectTransform;
+            rt.offsetMin = new Vector2(10f, 0f); rt.offsetMax = new Vector2(-10f, 0f);
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.enableAutoSizing = true;
+            tmp.fontSizeMax = 14.5f; tmp.fontSizeMin = 10f;
+            tmp.overflowMode = TextOverflowModes.Ellipsis;
         }
 
         [MenuItem("ProDomino/Dashboard/Render Shop Popups")]

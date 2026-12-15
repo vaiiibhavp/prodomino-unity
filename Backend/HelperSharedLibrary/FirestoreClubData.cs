@@ -159,6 +159,14 @@ namespace HelperSharedLibrary
                         victories = int.TryParse(field["victories"]?["integerValue"]?.ToString(), out var victories) ? victories : 0,
                         joinedDate = long.TryParse(field["joinedDate"]?["integerValue"]?.ToString(), out var joinedDate) ? joinedDate : 0,
                         totalAchievements = int.TryParse(field["totalAchievements"]?["integerValue"]?.ToString(), out var totalAchievements) ? totalAchievements : 0,
+                        eloRating = int.TryParse(field["eloRating"]?["integerValue"]?.ToString(), out var eloRating) ? eloRating : 0,
+                        gamesPlayed = int.TryParse(field["gamesPlayed"]?["integerValue"]?.ToString(), out var gamesPlayed) ? gamesPlayed : 0,
+                        firstPlaceCount = int.TryParse(field["firstPlaceCount"]?["integerValue"]?.ToString(), out var firstPlaceCount) ? firstPlaceCount : 0,
+                        secondPlaceCount = int.TryParse(field["secondPlaceCount"]?["integerValue"]?.ToString(), out var secondPlaceCount) ? secondPlaceCount : 0,
+                        thirdPlaceCount = int.TryParse(field["thirdPlaceCount"]?["integerValue"]?.ToString(), out var thirdPlaceCount) ? thirdPlaceCount : 0,
+                        fourthPlaceCount = int.TryParse(field["fourthPlaceCount"]?["integerValue"]?.ToString(), out var fourthPlaceCount) ? fourthPlaceCount : 0,
+                        statsUpdatedAt = long.TryParse(field["statsUpdatedAt"]?["integerValue"]?.ToString(), out var statsUpdatedAt) ? statsUpdatedAt : 0,
+                        victoriesBaseline = int.TryParse(field["victoriesBaseline"]?["integerValue"]?.ToString(), out var victoriesBaseline) ? victoriesBaseline : 0,
                         rank = Enum.TryParse(field["rank"]?["integerValue"]?.ToString(), out ClubRanksTypes rank)
                             ? rank
                             : ClubRanksTypes.Member
@@ -256,6 +264,68 @@ namespace HelperSharedLibrary
 
             [JsonProperty("rank")]
             public ClubRanksTypes rank;
+
+            // Copy of the member's own competitive stats (Cloud Save Match/Analytics), so other members can see them.
+            // Refreshed after each competitive match and when the member joins; statsUpdatedAt is 0 until then.
+
+            [JsonProperty("eloRating")]
+            public int eloRating;
+
+            [JsonProperty("gamesPlayed")]
+            public int gamesPlayed;
+
+            [JsonProperty("firstPlaceCount")]
+            public int firstPlaceCount;
+
+            [JsonProperty("secondPlaceCount")]
+            public int secondPlaceCount;
+
+            [JsonProperty("thirdPlaceCount")]
+            public int thirdPlaceCount;
+
+            [JsonProperty("fourthPlaceCount")]
+            public int fourthPlaceCount;
+
+            /// <summary>Unix seconds of the last stats copy. 0 means the stats were never copied and are unknown.</summary>
+            [JsonProperty("statsUpdatedAt")]
+            public long statsUpdatedAt;
+
+            /// <summary>
+            /// Lifetime competitive wins the member had before their club victories started counting.
+            /// <see cref="victories"/> = lifetime wins - baseline, so it is recalculated from scratch on every update
+            /// (never incremented): an update applied twice or missed once can't leave it wrong.
+            /// </summary>
+            [JsonProperty("victoriesBaseline")]
+            public int victoriesBaseline;
+
+            [JsonIgnore]
+            public bool HasStats => statsUpdatedAt > 0;
+
+            /// <summary>
+            /// Copies the member's competitive stats from their Cloud Save data and recalculates their club victories.
+            /// </summary>
+            /// <param name="winsNotYetCounted">
+            /// Wins already included in <paramref name="analytics"/> but not yet in <see cref="victories"/> (1 for the
+            /// match being reported if it was a win). Only used the first time stats are copied for this member.
+            /// </param>
+            public void SetStats(int elo, AnalyticsData analytics, int winsNotYetCounted = 0)
+            {
+                var lifetimeWins = Math.Max(0, analytics?.competitiveVictoriesCount ?? 0);
+
+                // First copy: anchor the baseline so the victories already counted for this member are kept
+                if (!HasStats)
+                    victoriesBaseline = lifetimeWins - Math.Max(0, winsNotYetCounted) - Math.Max(0, victories);
+
+                victories = Math.Max(0, lifetimeWins - victoriesBaseline);
+
+                eloRating = Math.Max(0, elo);
+                firstPlaceCount = lifetimeWins;
+                secondPlaceCount = Math.Max(0, analytics?.competitive2ndPositionCount ?? 0);
+                thirdPlaceCount = Math.Max(0, analytics?.competitive3rdPositionCount ?? 0);
+                fourthPlaceCount = Math.Max(0, analytics?.competitive4thPositionCount ?? 0);
+                gamesPlayed = Math.Max(0, analytics?.CompetitiveGamesCount ?? 0);
+                statsUpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            }
 
             [JsonConstructor]
             public MemberData()

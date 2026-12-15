@@ -916,6 +916,103 @@ internal class FirebaseApiHelper
     }
 
     /// <summary>
+    /// Safely changes a club document when other updates may run at the same time (match results, joins, rank changes...).<br></br>
+    /// <paramref name="applyChange"/> receives a freshly read club and returns what to write (or null for nothing); the write only
+    /// lands if no other update happened since that read, otherwise it is re-applied on the newer document. See <see cref="ClubDocumentConcurrency"/>.
+    /// </summary>
+    /// <returns>The status and, when found, the club as it was written.</returns>
+    internal static async Task<(ClubUpdateStatus Status, FirestoreClubData? Club)> UpdateClubDocumentAsync(
+        IExecutionContext executionContext,
+        IGameApiClient gameApiClient,
+        string idToken,
+        string refreshToken,
+        string clubId,
+        Func<FirestoreClubData, ClubDocumentChange?> applyChange,
+        ILogger? logger = null)
+    {
+        if (executionContext is null || gameApiClient is null || string.IsNullOrEmpty(idToken) || string.IsNullOrEmpty(clubId) || applyChange is null)
+            throw new ArgumentException("Arguments cannot be null or empty");
+
+        Dictionary<string, string>? headers = null;
+        var result = await ClubDocumentConcurrency.UpdateAsync(
+            readDocument: () => GetDocumentAsync(idToken, refreshToken, clubsCollectionIdKey, clubId, logger),
+            writeIfUnchanged: async (change, updateTime) =>
+            {
+                headers ??= await GetBackendAuthHeadersAsync(executionContext, gameApiClient);
+                return await PatchDocumentIfUnchangedAsync(headers, clubsCollectionIdKey, clubId, change, updateTime, logger);
+            },
+            applyChange: applyChange,
+            log: message => logger?.LogWarning("Club {ClubId}: {Message}", clubId, message));
+
+        if (result.Status is ClubUpdateStatus.Conflict or ClubUpdateStatus.Failed)
+            logger?.LogWarning("Club {ClubId} update did not complete: {Status}", clubId, result.Status);
+
+        return result;
+    }
+
+    /// <summary>
+    /// Patches a document only if its updateTime is still <paramref name="expectedUpdateTime"/> (Firestore precondition).
+    /// A rejected precondition is reported as <see cref="ConditionalWriteResult.Conflict"/>: nothing was written.
+    /// </summary>
+    private static async Task<ConditionalWriteResult> PatchDocumentIfUnchangedAsync(
+        Dictionary<string, string> headers,
+        string collection,
+        string documentId,
+        ClubDocumentChange change,
+        string expectedUpdateTime,
+        ILogger? logger)
+    {
+        var maskParams = string.Join("&", change.FieldPaths.Select(f => $"updateMask.fieldPaths={Uri.EscapeDataString(f)}"));
+        var endpoint = $"v1/projects/{FirebaseBackend._firebaseConfigData.projectId}/databases/(default)/documents/{collection}/{documentId}" +
+            $"?{maskParams}&currentDocument.updateTime={Uri.EscapeDataString(expectedUpdateTime)}";
+
+        var request = new RestRequest(endpoint) { Method = Method.Patch };
+        request.AddHeader("Content-Type", "application/json");
+        foreach (var header in headers)
+            request.AddHeader(header.Key, header.Value);
+        request.AddBody(new { fields = change.Fields }, ContentType.Json);
+
+        RestResponse response;
+        try
+        {
+            response = await FirebaseBackend._firestoreClient.ExecuteAsync(request).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogError(ex, "Conditional patch of {Collection}/{DocumentId} crashed", collection, documentId);
+            return ConditionalWriteResult.Failed;
+        }
+
+        if (response.IsSuccessful)
+            return ConditionalWriteResult.Written;
+
+        // Firestore answers 400 FAILED_PRECONDITION when updateTime no longer matches (409 ABORTED on contention)
+        var content = response.Content ?? string.Empty;
+        if (response.StatusCode == System.Net.HttpStatusCode.Conflict
+            || (response.StatusCode == System.Net.HttpStatusCode.BadRequest && content.Contains("FAILED_PRECONDITION")))
+            return ConditionalWriteResult.Conflict;
+
+        logger?.LogError("Conditional patch of {Collection}/{DocumentId} failed. Status: {Status}\n{Content}", collection, documentId, response.StatusCode, content);
+        return ConditionalWriteResult.Failed;
+    }
+
+    /// <summary>Authorization header for backend writes (custom token exchanged for a backend ID token).</summary>
+    private static async Task<Dictionary<string, string>> GetBackendAuthHeadersAsync(IExecutionContext executionContext, IGameApiClient gameApiClient)
+    {
+        var customToken = await FirebaseTokenFactory.CreateCustomTokenAsync(gameApiClient, executionContext);
+        if (string.IsNullOrEmpty(customToken))
+            throw new ArgumentException("Invalid Firebase customToken");
+
+        var backendIdToken = await FirebaseTokenFactory.ExchangeCustomTokenForIdTokenAsync(
+            customToken,
+            FirebaseBackend._firebaseConfigData.apiKey);
+        if (string.IsNullOrEmpty(backendIdToken))
+            throw new ArgumentException("Invalid Firebase backendIdToken");
+
+        return new Dictionary<string, string> { { "Authorization", $"Bearer {backendIdToken}" } };
+    }
+
+    /// <summary>
     /// Deletes a document in Firestore
     /// </summary>
     internal static async Task<bool> DeleteDocumentAsync(
@@ -1390,7 +1487,17 @@ internal class FirebaseApiHelper
                             totalAchievements = new { integerValue = m.totalAchievements.ToString() },
 
                             // Numeric representation of rank (Firestore requires integerValue as string)
-                            rank = new { integerValue = ((int)m.rank).ToString() }
+                            rank = new { integerValue = ((int)m.rank).ToString() },
+
+                            // Copy of the member's competitive stats, shown in the club Members list
+                            eloRating = new { integerValue = m.eloRating.ToString() },
+                            gamesPlayed = new { integerValue = m.gamesPlayed.ToString() },
+                            firstPlaceCount = new { integerValue = m.firstPlaceCount.ToString() },
+                            secondPlaceCount = new { integerValue = m.secondPlaceCount.ToString() },
+                            thirdPlaceCount = new { integerValue = m.thirdPlaceCount.ToString() },
+                            fourthPlaceCount = new { integerValue = m.fourthPlaceCount.ToString() },
+                            statsUpdatedAt = new { integerValue = m.statsUpdatedAt.ToString() },
+                            victoriesBaseline = new { integerValue = m.victoriesBaseline.ToString() }
                         }
                     }
                 }).ToArray()

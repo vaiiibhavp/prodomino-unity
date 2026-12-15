@@ -114,19 +114,19 @@ public class UpdateLeaderboardScoreByMatchResultModule(ILogger<UpdateLeaderboard
         // Refresh the leaderboardData with the new one (score updated)
         leaderboardData = newLeaderboardData ?? leaderboardData ?? new();
 
-        // Update club score if is victory and player is in a club (non-fatal)
+        // Update analytics (before the club update, which copies these stats into the club member entry)
+        UpdateAnalytics(ref playerMatchData, ref playerAnalyticsData, leaderboardId, leaderboardData, resultPosition);
+
+        // Update the player's club entry: stats always, club score on a victory (non-fatal)
         try
         {
-            await UpdateClubScore(executionContext, _gameApiClient,
-                isVictory, playerMatchData.elo, configData, playerDataResponse, leaderboardId, clubIDKey, firebaseIDKey, firebaseIDTokenKey, firebaseRefreshTokenKey);
+            await UpdateClubMemberData(executionContext, _gameApiClient,
+                isVictory, playerMatchData, playerAnalyticsData, configData, playerDataResponse, clubIDKey, firebaseIDKey, firebaseIDTokenKey, firebaseRefreshTokenKey);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to update club score for player {PlayerId}. The leaderboard score was still posted.", playerId);
+            _logger.LogWarning(ex, "Failed to update club data for player {PlayerId}. The leaderboard score was still posted.", playerId);
         }
-
-        // Update analytics
-        UpdateAnalytics(ref playerMatchData, ref playerAnalyticsData, leaderboardId, leaderboardData, resultPosition);
 
         // Update nationality leaderboard score based on the match result (non-fatal)
         try
@@ -156,92 +156,107 @@ public class UpdateLeaderboardScoreByMatchResultModule(ILogger<UpdateLeaderboard
     }
 
     /// <summary>
-    /// Updates the club score if the player is in a club and the match was a victory.<br></br>
+    /// Updates the player's entry in their club after a competitive match.<br></br>
+    /// Always copies their Elo, games played and placements (shown in the club Members list);
+    /// on a victory it also counts the win toward the club score and refreshes the club rank.
     /// </summary>
-    private async Task UpdateClubScore(IExecutionContext executionContext, IGameApiClient gameApiClient,
-        bool isVictory, int newEloRating,
+    private async Task UpdateClubMemberData(IExecutionContext executionContext, IGameApiClient gameApiClient,
+        bool isVictory, PlayerMatchData playerMatchData, AnalyticsData playerAnalyticsData,
         ConfigData configData, ResponseData?[]? playerDataResponse,
-        string leaderboardId, string clubIDKey,
-        string firebaseIDKey, string firebaseIDTokenKey, string firebaseRefreshTokenKey)
+        string clubIDKey, string firebaseIDKey, string firebaseIDTokenKey, string firebaseRefreshTokenKey)
     {
-        // Try to update club score if is victory
-        if (!isVictory)
+        // The club key holds the club name (document id) as a plain string, empty when not in a club
+        var clubName = playerDataResponse?.FirstOrDefault(x => x?.key == clubIDKey)?.value?.ToObject<string>();
+        if (string.IsNullOrEmpty(clubName))
+            return;
+
+        var firebaseId = playerDataResponse?.FirstOrDefault(x => x?.key == firebaseIDKey)?.value?.ToObject<string>();
+        var firebaseIdToken = playerDataResponse?.FirstOrDefault(x => x?.key == firebaseIDTokenKey)?.value?.ToObject<string>();
+        var firebaseRefreshToken = playerDataResponse?.FirstOrDefault(x => x?.key == firebaseRefreshTokenKey)?.value?.ToObject<string>();
+        if (string.IsNullOrEmpty(firebaseId) || string.IsNullOrEmpty(firebaseIdToken) || string.IsNullOrEmpty(firebaseRefreshToken))
         {
-            _logger.LogInformation("Match lost. Club score will not be updated.");
+            _logger.LogWarning("Missing Firebase credentials. Club {ClubName} will not be updated.", clubName);
             return;
         }
 
-        // Check if the player is in a club according to the Cloud loaded data
-        var playerClubData = playerDataResponse?.FirstOrDefault(x => x?.key == clubIDKey)?.value?.ToObject<CloudPlayerClubData>();
-        if (playerClubData is not null and { clubName: not null or "" })
+        // Apply the change on the latest club document; it is re-applied if another update lands first, so the
+        // victory is counted exactly once and other members' changes are kept
+        var (status, _) = await FirebaseApiHelper.UpdateClubDocumentAsync(
+            executionContext, gameApiClient, firebaseIdToken, firebaseRefreshToken, clubName,
+            applyChange: clubData => BuildClubMatchChange(clubData, firebaseId, isVictory, playerMatchData, playerAnalyticsData, configData.clubsConfig),
+            logger: _logger);
+
+        switch (status)
         {
-            // Validate entry data
-            var firebaseIDObj = playerDataResponse?.FirstOrDefault(x => x?.key == firebaseIDKey)?.value?.ToObject<string>();
-            var firebaseIDTokenObj = playerDataResponse?.FirstOrDefault(x => x?.key == firebaseIDTokenKey)?.value?.ToObject<string>();
-            var firebaseRefreshTokenObj = playerDataResponse?.FirstOrDefault(x => x?.key == firebaseRefreshTokenKey)?.value?.ToObject<string>();
-
-            // Check if the player has valid Firebase tokens
-            if (firebaseIDObj is string firebaseId && !string.IsNullOrEmpty(firebaseId)
-                && firebaseIDTokenObj is string firebaseIdToken && !string.IsNullOrEmpty(firebaseIdToken)
-                && firebaseRefreshTokenObj is string firebaseRefreshToken && !string.IsNullOrEmpty(firebaseRefreshToken))
-            {
-                // Load club data from Firestore
-                var clubDataJson = await FirebaseApiHelper.GetDocumentAsync
-                    (firebaseIdToken,
-                    firebaseRefreshToken,
-                    collection: FirebaseApiHelper.clubsCollectionIdKey,
-                    documentId: playerClubData.clubName);
-
-                var clubData = !string.IsNullOrEmpty(clubDataJson)
-                    ? JsonConvert.DeserializeObject<FirestoreClubData>(clubDataJson)
-                    : null;
-
-                // Try to update club score if the club data is valid and the player is a member of the club
-                if (clubData is not null
-                    && clubData.members.Any(x => x.firebaseMemberId == firebaseId) // Check if the club has the player as a member
-                    && TryToUpdateClubScore(ref clubData, newEloRating, playerClubData, configData.clubsConfig, firebaseId, _logger))
-                {
-                    // Get club rank and update club data with it
-                    var clubRank = await FirebaseApiHelper.GetClubRankAsync(
-                        firebaseIdToken,
-                        firebaseRefreshToken,
-                        collection: FirebaseApiHelper.clubsCollectionIdKey,
-                        targetClubId: playerClubData.clubName,
-                        _logger);
-
-                    if (clubRank.HasValue)
-                    {
-                        _logger.LogInformation($"Club '{playerClubData.clubName}' rank: {clubRank.Value}");
-                        clubData.clubRank = clubRank.Value;
-                    } else
-                        _logger.LogWarning($"Club '{playerClubData.clubName}' not found in ranking.");
-
-                    var updatedFields = new
-                    {
-                        score = new { integerValue = clubData.score },
-                        clubRank = new { integerValue = clubData.clubRank },
-                        members = FirebaseApiHelper.BuildFirestoreMembersArray(clubData.members),
-                        updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
-                    };
-
-                    // Update club data in Firestore
-                    var updateResponse = await FirebaseApiHelper.PatchDocumentAsync(
-                        executionContext,
-                        gameApiClient,
-                        collection: FirebaseApiHelper.clubsCollectionIdKey,
-                        documentId: playerClubData.clubName,
-                        documentFields: updatedFields,
-                        updateFieldPaths: ["score", "clubRank", "members", "updatedAt"]
-                    );
-
-                    // Log the result of the update operation
-                    if (!string.IsNullOrEmpty(updateResponse))
-                        _logger.LogInformation($"Club {playerClubData.clubName} score updated successfully.");
-                    else
-                        _logger.LogWarning($"Failed to update club {playerClubData.clubName} score.");
-                }
-            }
+            case ClubUpdateStatus.Updated:
+                _logger.LogInformation("Club {ClubName} member data updated successfully.", clubName);
+                break;
+            case ClubUpdateStatus.NoChange:
+            case ClubUpdateStatus.NotFound:
+                _logger.LogWarning("The club {ClubName} was not found or has no member with id {PlayerId}", clubName, firebaseId);
+                return;
+            default:
+                _logger.LogWarning("Failed to update club {ClubName} member data ({Status}).", clubName, status);
+                return;
         }
+
+        if (!isVictory)
+            return;
+
+        // The rank is derived from every club's stored score, so it is refreshed after the new score is saved.
+        // It is a single value recalculated from scratch, so it is written on its own (no members array involved).
+        var clubRank = await FirebaseApiHelper.GetClubRankAsync(
+            firebaseIdToken,
+            firebaseRefreshToken,
+            collection: FirebaseApiHelper.clubsCollectionIdKey,
+            targetClubId: clubName,
+            _logger);
+
+        if (!clubRank.HasValue)
+        {
+            _logger.LogWarning($"Club '{clubName}' not found in ranking.");
+            return;
+        }
+
+        _logger.LogInformation($"Club '{clubName}' rank: {clubRank.Value}");
+        await FirebaseApiHelper.PatchDocumentAsync(
+            executionContext,
+            gameApiClient,
+            collection: FirebaseApiHelper.clubsCollectionIdKey,
+            documentId: clubName,
+            documentFields: new
+            {
+                clubRank = new { integerValue = clubRank.Value },
+                updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
+            },
+            updateFieldPaths: ["clubRank", "updatedAt"]);
+    }
+
+    /// <summary>
+    /// Builds the club document change for a finished match on a freshly read club: copies the player's stats and,
+    /// on a victory, counts it toward the club score. Returns null if the player is no longer a member.
+    /// </summary>
+    private ClubDocumentChange? BuildClubMatchChange(FirestoreClubData clubData, string firebaseId, bool isVictory,
+        PlayerMatchData playerMatchData, AnalyticsData playerAnalyticsData, ClubsConfig clubsConfig)
+    {
+        var currentMember = clubData.members?.FirstOrDefault(x => x.firebaseMemberId == firebaseId);
+        if (currentMember is null)
+            return null;
+
+        // Copy the stats other members see in the club Members list and recalculate the member's club victories.
+        // Everything is derived from the player's saved totals (nothing is incremented), so re-applying this change
+        // can't count anything twice, and an earlier update that never landed is corrected here.
+        currentMember.SetStats(playerMatchData.elo, playerAnalyticsData, winsNotYetCounted: isVictory ? 1 : 0);
+
+        // Recalculate the score before serializing the members, so both are written together
+        var scoreUpdated = TryToRecalculateClubScore(clubData, clubsConfig);
+
+        var members = FirebaseApiHelper.BuildFirestoreMembersArray(clubData.members!);
+        var updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") };
+
+        return scoreUpdated
+            ? new ClubDocumentChange(new { score = new { integerValue = clubData.score }, members, updatedAt }, "score", "members", "updatedAt")
+            : new ClubDocumentChange(new { members, updatedAt }, "members", "updatedAt");
     }
 
     /// <summary>
@@ -388,38 +403,20 @@ public class UpdateLeaderboardScoreByMatchResultModule(ILogger<UpdateLeaderboard
     }
 
     /// <summary>
-    /// Try to update club score according to its members contributions and the win factor defined in the clubs config.<br></br>
+    /// Recalculates the club score from its members' victories and the win factor defined in the clubs config.<br></br>
     /// </summary>
     /// <returns>Returns true if the club score was updated successfully, otherwise false.</returns>
-    private bool TryToUpdateClubScore
-        (ref FirestoreClubData firestoreClubData,
-        int newEloRating,
-        CloudPlayerClubData cloudPlayerClubData,
-        ClubsConfig clubsConfig,
-        string firebasePlayerID,
-        ILogger _logger)
+    private bool TryToRecalculateClubScore(FirestoreClubData firestoreClubData, ClubsConfig clubsConfig)
     {
-        if (firestoreClubData is null or { members: null or { Count: 0 } } || cloudPlayerClubData is null || clubsConfig is null)
+        if (clubsConfig is null or { winFactor: <= 0 })
         {
-            _logger.LogWarning("Firestore or Cloud Club data, or its config data, is null or empty");
+            _logger.LogWarning("Clubs config is missing or its win factor is invalid. Club score will not be updated.");
             return false;
         }
-
-        // Check if the club has the player as member
-        var currentMember = firestoreClubData.members.FirstOrDefault(x => x.firebaseMemberId == firebasePlayerID);
-        if (currentMember == null)
-        {
-            _logger.LogWarning("The club {ClubName} has no member with id {PlayerId}", cloudPlayerClubData.clubName, firebasePlayerID);
-            return false;
-        }
-
-        // Increment victories for the current member
-        currentMember.victories++;
 
         // Update club score according to its members contributions and the win factor defined in the clubs config
         var totalVictories = firestoreClubData.members.Sum(x => x.victories);
-        var clubScore = totalVictories / clubsConfig.winFactor;
-        firestoreClubData.score = clubScore;
+        firestoreClubData.score = totalVictories / clubsConfig.winFactor;
 
         return true;
     }

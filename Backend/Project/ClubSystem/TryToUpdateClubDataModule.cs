@@ -77,6 +77,7 @@ namespace Backend.ClubSystem
             var configKey = CloudSaveProperties.Config.ToString();
             var profileKey = CloudSaveProperties.Profile.ToString();
             var analyticsKey = CloudSaveProperties.Analytics.ToString();
+            var matchKey = CloudSaveProperties.Match.ToString();
 
             // Load global club configuration (Game Data)
             var loadGameDataResponse = await UGSApiHelper.ProtectedLoadData(_gameApiClient, executionContext,
@@ -93,7 +94,7 @@ namespace Backend.ClubSystem
             var playerDataResponse = await UGSApiHelper.ProtectedLoadData(_gameApiClient, executionContext, 
                 customID: null, alternativePlayerID: null, isThrowingException: false, 
                 firebaseIDKey, firebaseIDTokenKey, firebaseRefreshTokenKey,
-                clubIDKey, profileKey, analyticsKey);
+                clubIDKey, profileKey, analyticsKey, matchKey);
 
             // Validate entry data
             var memberFirebaseID = playerDataResponse?.FirstOrDefault(x => x?.key == firebaseIDKey)?.value?.ToObject<string>();
@@ -108,6 +109,10 @@ namespace Backend.ClubSystem
             var analyticsData = playerDataResponse
                 ?.FirstOrDefault(x => x?.key == analyticsKey)
                 ?.value?.ToObject<AnalyticsData>();
+
+            var matchData = playerDataResponse
+                ?.FirstOrDefault(x => x?.key == matchKey)
+                ?.value?.ToObject<PlayerMatchData>();
 
             // Create an empty response to be filled later
             var clubResponse = new FirestoreClubDataResponse();
@@ -303,6 +308,10 @@ namespace Backend.ClubSystem
                         rank: ClubRanksTypes.GuildMaster )],
                     clubRank: newRank,
                     searchTokens: searchTokens.ToArray());
+
+                // Copy the founder's competitive stats so the Members list can show them (left unknown if never loaded)
+                if (matchData is not null)
+                    newClubData.members[0].SetStats(matchData.elo, analyticsData);
 
                 // Create a new document usign firestore payload format
                 var newDocument = new

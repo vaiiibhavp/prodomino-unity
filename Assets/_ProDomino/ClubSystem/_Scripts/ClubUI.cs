@@ -346,6 +346,7 @@ namespace ProDomino.ClubSystem
             {
                 var onHideSubController = (Action)(SelectedClubHomeScreenTab switch
                 {
+                    ClubHomeScreenTab.ClubMembers => clubMemberController.OnCloseController,
                     ClubHomeScreenTab.ClubChat => clubChatController.OnCloseController,
                     _ => null,
                 });
@@ -414,6 +415,7 @@ namespace ProDomino.ClubSystem
 
             var onShowSubController = (Action)(clubHomeScreenTab switch
             {
+                ClubHomeScreenTab.ClubMembers => clubMemberController.OnOpenController,
                 ClubHomeScreenTab.ClubChat => clubChatController.OnOpenController,
                 _ => null,
             });

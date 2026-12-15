@@ -6,6 +6,7 @@ using ProDomino.Shared;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Timba.Patterns;
 using Timba.Utils;
@@ -29,6 +30,14 @@ namespace ProDomino.ClubSystem
         [SerializeField] private Button modifyClubDataButton;
         [SerializeField] private TooltipModel clubRankTooltipModel;
         [SerializeField] private ClubRemoveMemberPopUp clubRemovePopUp;
+
+        [Header("Online Status (WebGL only)")]
+        [SerializeField] private GameObject statusHeader;
+        [SerializeField, Range(30f, 60f)] private float presenceRefreshInterval = 30f;
+
+        private CancellationTokenSource presenceRefreshCts;
+        private Dictionary<string, bool> membersOnlineStatus = new();
+        private bool isFetchingPresence;
 
         private bool hasEditLogoPermission;
         private bool hasEditSloganPermission;
@@ -74,6 +83,130 @@ namespace ProDomino.ClubSystem
                 modifyClubDataButton.onClick.AddListener(TryToOpenClubDataSettingsScreen);
             else
                 Debug.LogError("Edit Icon Button is not assigned in the inspector.", this);
+
+            // The Status column only exists where presence data exists (WebGL)
+            if (statusHeader)
+                statusHeader.SetActive(GameManager.IsPresenceSupported);
+            else
+                Debug.LogError("Status Header is not assigned in the inspector.", this);
+        }
+
+        /// <summary>
+        /// Called by ClubUI when the Members tab is shown.
+        /// </summary>
+        internal void OnOpenController() => StartPresenceRefresh();
+
+        /// <summary>
+        /// Called by ClubUI when the Members tab is hidden (its canvas group fades out, the object stays active).
+        /// </summary>
+        internal void OnCloseController() => StopPresenceRefresh();
+
+        // The Club panel can be re-enabled with the Members tab already showing
+        private void OnEnable() => StartPresenceRefresh();
+
+        // Leaving the Club panel disables the object
+        private void OnDisable() => StopPresenceRefresh();
+
+        /// <summary>
+        /// Starts refreshing members' online status while the Members screen is open (WebGL only).
+        /// </summary>
+        private void StartPresenceRefresh()
+        {
+            if (!GameManager.IsPresenceSupported || !isActiveAndEnabled || presenceRefreshCts is not null)
+                return;
+
+            // Hidden tab: ClubUI hides tabs through their canvas group
+            if (rootCanvasGroup && rootCanvasGroup.alpha <= 0f)
+                return;
+
+            presenceRefreshCts = new CancellationTokenSource();
+            PresenceRefreshLoop(presenceRefreshCts.Token).Forget();
+        }
+
+        /// <summary>
+        /// Stops refreshing members' online status when the Members screen closes.
+        /// </summary>
+        private void StopPresenceRefresh()
+        {
+            presenceRefreshCts?.Cancel();
+            presenceRefreshCts?.Dispose();
+            presenceRefreshCts = null;
+        }
+
+        /// <summary>
+        /// Refreshes the online status right away, then every <see cref="presenceRefreshInterval"/> seconds until cancelled.
+        /// </summary>
+        private async UniTaskVoid PresenceRefreshLoop(CancellationToken cancellationToken)
+        {
+            try
+            {
+                while (!cancellationToken.IsCancellationRequested)
+                {
+                    // Safety net: never read while the tab is faded out
+                    if (!rootCanvasGroup || rootCanvasGroup.alpha > 0f)
+                    {
+                        var activeMembers = clubMemberEntries?
+                            .Where(entry => entry && entry.gameObject.activeSelf && entry.MemberData is not null)
+                            .Select(entry => entry.MemberData)
+                            .ToArray();
+
+                        if (activeMembers is { Length: > 0 })
+                        {
+                            await FetchMembersOnlineStatus(activeMembers, cancellationToken);
+                            ApplyOnlineStatusToEntries();
+                        }
+                    }
+
+                    await UniTask.Delay(TimeSpan.FromSeconds(presenceRefreshInterval), DelayType.Realtime, cancellationToken: cancellationToken);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Screen closed
+            }
+        }
+
+        /// <summary>
+        /// Fetches the online status of all the given members in one batch and caches it.
+        /// </summary>
+        private async UniTask FetchMembersOnlineStatus(MemberData[] memberDatas, CancellationToken cancellationToken = default)
+        {
+            if (!GameManager.IsPresenceSupported || isFetchingPresence || memberDatas is null or { Length: 0 })
+                return;
+
+            isFetchingPresence = true;
+            try
+            {
+                membersOnlineStatus = await gameManager.TryToGetPlayersOnlineStatus(memberDatas.Select(member => member?.unityMemberId), cancellationToken)
+                    ?? new();
+            }
+            catch (OperationCanceledException)
+            {
+                // Members screen closed while fetching
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"Couldn't fetch members' online status: {ex.Message}", this);
+            }
+            finally
+            {
+                isFetchingPresence = false;
+            }
+        }
+
+        /// <summary>
+        /// Shows the cached online status on every visible entry. Members without data show as Offline.
+        /// </summary>
+        private void ApplyOnlineStatusToEntries()
+        {
+            if (clubMemberEntries is null)
+                return;
+
+            foreach (var entry in clubMemberEntries)
+                if (entry && entry.gameObject.activeSelf)
+                    entry.SetOnlineStatus(entry.MemberData?.unityMemberId is { Length: > 0 } id
+                        && membersOnlineStatus.TryGetValue(id, out var isOnline)
+                        && isOnline);
         }
 
         /// <summary>
@@ -151,9 +284,12 @@ namespace ProDomino.ClubSystem
                 // This ensures that if the new member data array has fewer members than before, the extra entries will be hidden.
                 clubMemberEntries.ForEach(entry => entry.gameObject.SetActive(false));
 
-                // Cache profile icons for all members before configuring entries to improve performance and avoid multiple loads of the same icon
+                // Cache profile icons for all members before configuring entries to improve performance and avoid multiple loads of the same icon.
+                // While the Members screen is open, the members' online status is fetched in the same wait.
                 if (memberDatas is not null)
-                    await TryToCachePlayersProfileIcons(memberDatas);
+                    await UniTask.WhenAll(
+                        TryToCachePlayersProfileIcons(memberDatas),
+                        presenceRefreshCts is not null ? FetchMembersOnlineStatus(memberDatas, presenceRefreshCts.Token) : UniTask.CompletedTask);
 
                 // Iterate through the entries and configure them with the corresponding member data. If there is no corresponding data for an entry, it will remain inactive.
                 for (int i = 0; i < memberDatas.Length; i++)
@@ -165,6 +301,8 @@ namespace ProDomino.ClubSystem
                     clubMemberEntries[i].gameObject.SetActive(dataExists);
                     clubMemberEntries[i].Configure(memberData, profileSprite, i);
                 }
+
+                ApplyOnlineStatusToEntries();
 
                 // Sort entries by rank and then by member name
                 clubMemberEntries = clubMemberEntries

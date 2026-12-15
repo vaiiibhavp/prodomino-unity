@@ -50,6 +50,7 @@ namespace Backend.ClubSystem
             var clubIDKey = CloudSaveProperties.Club.ToString();
             var configKey = CloudSaveProperties.Config.ToString();
             var analyicsKey = CloudSaveProperties.Analytics.ToString();
+            var matchKey = CloudSaveProperties.Match.ToString();
             var profileKey = CloudSaveProperties.Profile.ToString();
 
             // Load global club configuration (Game Data)
@@ -73,7 +74,7 @@ namespace Backend.ClubSystem
                 customID: null,
                 alternativePlayerID: toAddUserUnityID, // Load data of the user to add
                 isThrowingException: false,
-                profileKey, analyicsKey, firebaseIDKey, clubIDKey);
+                profileKey, analyicsKey, matchKey, firebaseIDKey, clubIDKey);
 
             // Validate current member data
             var memberFirebaseID = playerDataResponse?.FirstOrDefault(x => x?.key == firebaseIDKey)?.value?.ToObject<string>();
@@ -84,6 +85,7 @@ namespace Backend.ClubSystem
             // Validate user to add data
             var toAddProfileData = toAddPlayerDataResponse?.FirstOrDefault(x => x?.key == profileKey)?.value?.ToObject<PlayerProfileData>();
             var toAddAnalyticsData = toAddPlayerDataResponse?.FirstOrDefault(x => x?.key == analyicsKey)?.value?.ToObject<AnalyticsData>();
+            var toAddMatchData = toAddPlayerDataResponse?.FirstOrDefault(x => x?.key == matchKey)?.value?.ToObject<PlayerMatchData>();
             var toAddFirebaseID = toAddPlayerDataResponse?.FirstOrDefault(x => x?.key == firebaseIDKey)?.value?.ToObject<string>();
             var toAddClubID = toAddPlayerDataResponse?.FirstOrDefault(x => x?.key == clubIDKey)?.value?.ToObject<string>();
 
@@ -170,15 +172,6 @@ namespace Backend.ClubSystem
                         if (HasPermissionToAdd(clubData, configData.clubsConfig, memberFirebaseID, toAddFirebaseID,
                             ref clubResponse.clubResponseCodeType, ref clubResponse.message))
                         {
-                            // Update the club reference in the new member data
-                            await UGSApiHelper.ProtectedSaveData(_gameApiClient, executionContext,
-                                new()
-                                {
-                                    [clubIDKey] = memberClubName
-                                },
-                                customID: null,
-                                alternativePlayerID: toAddUserUnityID); // Load data of the user to add
-
                             var username = "Unknown";
                             try
                             {
@@ -197,59 +190,80 @@ namespace Backend.ClubSystem
                                 _logger.LogError(ex, "Failed to get the username of the current user.");
                             }
 
-                            // Add the new member to the club
-                            clubData.members.Add(new FirestoreClubData.MemberData
-                            {
-                                firebaseMemberId = toAddFirebaseID,
-                                unityMemberId = toAddUserUnityID,
-                                profileIconId = optionalIconID ?? toAddProfileData?.profileIconID ?? string.Empty,
-                                joinedDate = ((DateTimeOffset)DateTime.UtcNow).ToUnixTimeSeconds(),
-                                memberName = username,
-                                totalAchievements = toAddAnalyticsData?.achievementsClaimedCount ?? 0,
-                                badges = toAddProfileData?.badgesIDs?.Where(x => !string.IsNullOrEmpty(x))?.ToArray() ?? [],
-                                rank = ClubRanksTypes.Member // New members have no rank by default
-                            });
+                            // Add the member on the latest club document so concurrent club updates (match results, other
+                            // joins...) are not overwritten. The checks are repeated on that document, so two accepts at the
+                            // same time can't exceed the member limit or add the same player twice.
+                            var (updateStatus, updatedClubData) = await FirebaseApiHelper.UpdateClubDocumentAsync(
+                                executionContext, _gameApiClient, memberFirebaseIDToken, memberFirebaseRefreshToken, memberClubName,
+                                applyChange: latestClubData =>
+                                {
+                                    if (!HasPermissionToAdd(latestClubData, configData.clubsConfig, memberFirebaseID, toAddFirebaseID,
+                                        ref clubResponse.clubResponseCodeType, ref clubResponse.message))
+                                        return null;
 
-                            // Remove the old applicant entry if it exists
-                            var addedApplicant = clubData.applicants.FirstOrDefault(x => x.unityID == toAddUserUnityID);
-                            if (addedApplicant != null)
-                            {
-                                _logger.LogInformation($"Found applicant with Unity ID {toAddUserUnityID} in club {memberClubName} applicants list.");
-                                clubData.applicants.Remove(addedApplicant);
-                            } 
-                            else
-                                _logger.LogWarning($"Applicant with Unity ID {toAddUserUnityID} not found in club {memberClubName} applicants list.");
+                                    // Add the new member to the club
+                                    var newMember = new FirestoreClubData.MemberData
+                                    {
+                                        firebaseMemberId = toAddFirebaseID,
+                                        unityMemberId = toAddUserUnityID,
+                                        profileIconId = optionalIconID ?? toAddProfileData?.profileIconID ?? string.Empty,
+                                        joinedDate = ((DateTimeOffset)DateTime.UtcNow).ToUnixTimeSeconds(),
+                                        memberName = username,
+                                        totalAchievements = toAddAnalyticsData?.achievementsClaimedCount ?? 0,
+                                        badges = toAddProfileData?.badgesIDs?.Where(x => !string.IsNullOrEmpty(x))?.ToArray() ?? [],
+                                        rank = ClubRanksTypes.Member // New members have no rank by default
+                                    };
 
-                            // Build updateFields with the updated members list
-                            var updatedFields = new
-                            {
-                                members = FirebaseApiHelper.BuildFirestoreMembersArray(clubData.members),
-                                applicants = FirebaseApiHelper.BuildFirestoreApplicantsArray(clubData.applicants),
-                                updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
-                            };
+                                    // Copy their competitive stats so the Members list can show them (left unknown if never loaded)
+                                    if (toAddMatchData is not null)
+                                        newMember.SetStats(toAddMatchData.elo, toAddAnalyticsData);
 
-                            // Update club data in Firestore
-                            var updateResponse = await FirebaseApiHelper.PatchDocumentAsync(
-                                executionContext,
-                                _gameApiClient,
-                                collection: FirebaseApiHelper.clubsCollectionIdKey,
-                                documentId: memberClubName,
-                                documentFields: updatedFields,
-                                updateFieldPaths: ["members", "applicants", "updatedAt"]
-                            );
+                                    latestClubData.members.Add(newMember);
+
+                                    // Remove the old applicant entry if it exists
+                                    var addedApplicant = latestClubData.applicants.FirstOrDefault(x => x.unityID == toAddUserUnityID);
+                                    if (addedApplicant != null)
+                                    {
+                                        _logger.LogInformation($"Found applicant with Unity ID {toAddUserUnityID} in club {memberClubName} applicants list.");
+                                        latestClubData.applicants.Remove(addedApplicant);
+                                    } 
+                                    else
+                                        _logger.LogWarning($"Applicant with Unity ID {toAddUserUnityID} not found in club {memberClubName} applicants list.");
+
+                                    // Build updateFields with the updated members list
+                                    return new ClubDocumentChange(new
+                                    {
+                                        members = FirebaseApiHelper.BuildFirestoreMembersArray(latestClubData.members),
+                                        applicants = FirebaseApiHelper.BuildFirestoreApplicantsArray(latestClubData.applicants),
+                                        updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
+                                    }, "members", "applicants", "updatedAt");
+                                },
+                                logger: _logger);
 
                             // Log the result of the update operation
-                            if (!string.IsNullOrEmpty(updateResponse))
+                            if (updateStatus is ClubUpdateStatus.Updated)
                             { 
                                 _logger.LogInformation($"Club {memberClubName} added member with id <b>{toAddFirebaseID}</b> successfully.");
 
+                                // Update the club reference in the new member data (only once they are really in the club)
+                                await UGSApiHelper.ProtectedSaveData(_gameApiClient, executionContext,
+                                    new()
+                                    {
+                                        [clubIDKey] = memberClubName
+                                    },
+                                    customID: null,
+                                    alternativePlayerID: toAddUserUnityID); // Save data of the user to add
+
                                 // Fill the response
                                 clubResponse.clubResponseCodeType = ClubResponseCodeType.Success;
-                                clubResponse.playerClubData = clubData;
+                                clubResponse.playerClubData = updatedClubData;
                             }
+                            else if (updateStatus is ClubUpdateStatus.NoChange)
+                                // A check failed on the latest club data; the response code and message were filled by the check
+                                _logger.LogWarning($"Member with id {toAddFirebaseID} was not added to club {memberClubName}: {clubResponse.message}");
                             else
                             { 
-                                _logger.LogError($"Failed to add member with id {toAddFirebaseID} to club {memberClubName}.");
+                                _logger.LogError($"Failed to add member with id {toAddFirebaseID} to club {memberClubName} ({updateStatus}).");
 
                                 // Fill the response
                                 clubResponse.clubResponseCodeType = ClubResponseCodeType.UnknownIssue;

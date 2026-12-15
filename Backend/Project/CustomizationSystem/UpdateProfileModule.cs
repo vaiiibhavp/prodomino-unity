@@ -285,51 +285,33 @@ else
     {
         if (!string.IsNullOrEmpty(playerDataClubName) && !string.IsNullOrEmpty(firebaseIDToken) && !string.IsNullOrEmpty(firebaseRefreshToken))
         {
-            // Create the path used in Firestore to get the club data
-            var clubDataJson = await FirebaseApiHelper.GetDocumentAsync
-                (firebaseIDToken,
-                firebaseRefreshToken,
-                collection: FirebaseApiHelper.clubsCollectionIdKey,
-                documentId: playerDataClubName,
-                logger: _logger);
-            
-            // Check if the club data exists
-            var clubData = !string.IsNullOrEmpty(clubDataJson)
-                ? FirestoreClubData.ParseClubData(clubDataJson)
-                : null;
-            if (clubData is not null)
-            {
-                // Update the icon of the member in the club data
-                var member = clubData.members.FirstOrDefault(x => x.firebaseMemberId == firebaseID);
-                if (member != null)
-                { 
-                    member.profileIconId = cosmeticId;
+            // Update the member on the latest club document so concurrent club updates are not overwritten
+            var (status, _) = await FirebaseApiHelper.UpdateClubDocumentAsync(
+                executionContext, gameApiClient, firebaseIDToken, firebaseRefreshToken, playerDataClubName,
+                applyChange: clubData =>
+                {
+                    // Update the icon of the member in the club data
+                    var member = clubData.members.FirstOrDefault(x => x.firebaseMemberId == firebaseID);
+                    if (member is null)
+                    {
+                        _logger.LogWarning($"Target member {firebaseID} not found in club data.");
+                        return null;
+                    }
 
-                    var updatedFields = new
+                    member.profileIconId = cosmeticId;
+                    return new ClubDocumentChange(new
                     {
                         members = FirebaseApiHelper.BuildFirestoreMembersArray(clubData.members),
                         updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
-                    };
+                    }, "members", "updatedAt");
+                },
+                logger: _logger);
 
-                    // Update club data in Firestore
-                    var updateResponse = await FirebaseApiHelper.PatchDocumentAsync(
-                        executionContext,
-                        gameApiClient,
-                        collection: FirebaseApiHelper.clubsCollectionIdKey,
-                        documentId: playerDataClubName,
-                        documentFields: updatedFields,
-                        updateFieldPaths: ["members", "updatedAt"]
-                    );
-
-                    // Log the result of the update operation
-                    if (!string.IsNullOrEmpty(updateResponse))
-                        _logger.LogInformation($"Club {playerDataClubName} icon updated successfully.");
-                    else
-                        _logger.LogWarning($"Failed to update club {playerDataClubName} icon.");
-                }
-                else
-                    _logger.LogWarning($"Target member {firebaseID} not found in club data.");
-            }
+            // Log the result of the update operation
+            if (status is ClubUpdateStatus.Updated)
+                _logger.LogInformation($"Club {playerDataClubName} icon updated successfully.");
+            else if (status is not ClubUpdateStatus.NoChange and not ClubUpdateStatus.NotFound)
+                _logger.LogWarning($"Failed to update club {playerDataClubName} icon.");
         }
     }
 
@@ -343,49 +325,33 @@ else
 
         if (!string.IsNullOrEmpty(playerDataClubName) && !string.IsNullOrEmpty(firebaseIDToken) && !string.IsNullOrEmpty(firebaseRefreshToken))
         {
-            // Create the path used in Firestore to get the club data
-            var clubDataJson = await FirebaseApiHelper.GetDocumentAsync
-                (firebaseIDToken,
-                firebaseRefreshToken,
-                collection: FirebaseApiHelper.clubsCollectionIdKey,
-                documentId: playerDataClubName,
+            // Update the member on the latest club document so concurrent club updates are not overwritten
+            var (status, _) = await FirebaseApiHelper.UpdateClubDocumentAsync(
+                executionContext, gameApiClient, firebaseIDToken, firebaseRefreshToken, playerDataClubName,
+                applyChange: clubData =>
+                {
+                    // Update the badges of the member in the club data
+                    var member = clubData.members.FirstOrDefault(x => x.firebaseMemberId == firebaseID);
+                    if (member is null)
+                    {
+                        _logger.LogWarning($"Target member {firebaseID} not found in club data.");
+                        return null;
+                    }
+
+                    member.badges = newBadges?.ToArray() ?? [];
+                    return new ClubDocumentChange(new
+                    {
+                        members = FirebaseApiHelper.BuildFirestoreMembersArray(clubData.members),
+                        updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
+                    }, "members", "updatedAt");
+                },
                 logger: _logger);
 
-            // Check if the club data exists
-            var clubData = !string.IsNullOrEmpty(clubDataJson)
-                ? FirestoreClubData.ParseClubData(clubDataJson)
-                : null;
-            if (clubData is not null)
-            {
-                // Update the badges of the member in the club data
-                var member = clubData.members.FirstOrDefault(x => x.firebaseMemberId == firebaseID);
-                if (member != null)
-                    member.badges = newBadges?.ToArray() ?? [];
-                else
-                    _logger.LogWarning($"Target member {firebaseID} not found in club data.");
-
-                var updatedFields = new
-                {
-                    members = FirebaseApiHelper.BuildFirestoreMembersArray(clubData.members),
-                    updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
-                };
-
-                // Update club data in Firestore
-                var updateResponse = await FirebaseApiHelper.PatchDocumentAsync(
-                    executionContext,
-                    gameApiClient,
-                    collection: FirebaseApiHelper.clubsCollectionIdKey,
-                    documentId: playerDataClubName,
-                    documentFields: updatedFields,
-                    updateFieldPaths: ["members", "updatedAt"]
-                );
-
-                // Log the result of the update operation
-                if (!string.IsNullOrEmpty(updateResponse))
-                    _logger.LogInformation($"Club {playerDataClubName} badges updated successfully.");
-                else
-                    _logger.LogWarning($"Failed to update club {playerDataClubName} badges.");
-            }
+            // Log the result of the update operation
+            if (status is ClubUpdateStatus.Updated)
+                _logger.LogInformation($"Club {playerDataClubName} badges updated successfully.");
+            else if (status is not ClubUpdateStatus.NoChange and not ClubUpdateStatus.NotFound)
+                _logger.LogWarning($"Failed to update club {playerDataClubName} badges.");
         }
     }
 }

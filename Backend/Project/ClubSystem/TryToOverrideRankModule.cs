@@ -155,51 +155,58 @@ namespace Backend.ClubSystem
                     if (HasPermissionsToOverrideRank(clubData, configData.clubsConfig, memberFirebaseID, targetFirebaseID, newRank,
                         ref clubResponse.clubResponseCodeType, ref clubResponse.message))
                     {
-                        // Update the rank of the target member (indirect modification of the array)
-                        var memberToOverrideRank = clubData.members.FirstOrDefault(x => x.firebaseMemberId == targetFirebaseID);
-                        if (memberToOverrideRank != null)
-                        { 
-                            memberToOverrideRank.rank = newRank;
-                        
-                            // Build Firestore update payload (replaces entire array)
-                            var updatedFields = new
+                        // Change the rank on the latest club document so concurrent club updates (match results, joins...)
+                        // are not overwritten. The permission check is repeated on that document.
+                        var targetFound = true;
+                        var (updateStatus, updatedClubData) = await FirebaseApiHelper.UpdateClubDocumentAsync(
+                            executionContext, _gameApiClient, memberFirebaseIDToken, memberFirebaseRefreshToken, memberClubName,
+                            applyChange: latestClubData =>
                             {
-                                members = FirebaseApiHelper.BuildFirestoreMembersArray(clubData.members),
-                                updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
-                            };
+                                if (!HasPermissionsToOverrideRank(latestClubData, configData.clubsConfig, memberFirebaseID, targetFirebaseID, newRank,
+                                    ref clubResponse.clubResponseCodeType, ref clubResponse.message))
+                                    return null;
 
-                            // Send update request to Firestore
-                            var updateResponse = await FirebaseApiHelper.PatchDocumentAsync(
-                                executionContext,
-                                _gameApiClient,
-                                FirebaseApiHelper.clubsCollectionIdKey,
-                                memberClubName,
-                                updatedFields,
-                                updateFieldPaths: ["members", "updatedAt"]
-                            );
+                                // Update the rank of the target member (indirect modification of the array)
+                                var memberToOverrideRank = latestClubData.members.FirstOrDefault(x => x.firebaseMemberId == targetFirebaseID);
+                                targetFound = memberToOverrideRank != null;
+                                if (!targetFound)
+                                    return null;
 
-                            if (!string.IsNullOrEmpty(updateResponse))
-                            { 
-                                _logger.LogInformation($"Successfully updated rank of {targetFirebaseID} in club '{memberClubName}'.");
+                                memberToOverrideRank!.rank = newRank;
 
-                                // Fill the response
-                                clubResponse.clubResponseCodeType = ClubResponseCodeType.Success;
-                                clubResponse.playerClubData = clubData;
-                            }
-                            else
-                            { 
-                                _logger.LogError($"Failed to update rank of {targetFirebaseID} in club '{memberClubName}'.");
-                                
-                                clubResponse.clubResponseCodeType = ClubResponseCodeType.UnknownIssue;
-                                clubResponse.message = "Failed to update the member's rank due to an unknown issue.";
-                            }
+                                // Build Firestore update payload (replaces entire array)
+                                return new ClubDocumentChange(new
+                                {
+                                    members = FirebaseApiHelper.BuildFirestoreMembersArray(latestClubData.members),
+                                    updatedAt = new { timestampValue = DateTime.UtcNow.ToString("o") }
+                                }, "members", "updatedAt");
+                            },
+                            logger: _logger);
+
+                        if (updateStatus is ClubUpdateStatus.Updated)
+                        { 
+                            _logger.LogInformation($"Successfully updated rank of {targetFirebaseID} in club '{memberClubName}'.");
+
+                            // Fill the response
+                            clubResponse.clubResponseCodeType = ClubResponseCodeType.Success;
+                            clubResponse.playerClubData = updatedClubData;
                         }
-                        else
+                        else if (updateStatus is ClubUpdateStatus.NoChange && !targetFound)
                         { 
                             _logger.LogWarning($"Target member {targetFirebaseID} not found in club data.");
                             
                             clubResponse.clubResponseCodeType = ClubResponseCodeType.NotInClub;
                             clubResponse.message = "The target member is not found in the club.";
+                        }
+                        else if (updateStatus is ClubUpdateStatus.NoChange)
+                            // The permission check failed on the latest club data; it filled the response code and message
+                            _logger.LogWarning($"User {memberFirebaseID} lacks permission to override ranks in club '{memberClubName}'.");
+                        else
+                        { 
+                            _logger.LogError($"Failed to update rank of {targetFirebaseID} in club '{memberClubName}' ({updateStatus}).");
+                            
+                            clubResponse.clubResponseCodeType = ClubResponseCodeType.UnknownIssue;
+                            clubResponse.message = "Failed to update the member's rank due to an unknown issue.";
                         }
                     } 
                     else
