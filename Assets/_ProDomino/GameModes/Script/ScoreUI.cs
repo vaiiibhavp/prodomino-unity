@@ -21,6 +21,8 @@ namespace ProDomino.GameModes
         [SerializeField] private RectTransform scaler;
         [SerializeField] private Image profileImage;
         [SerializeField] private GameObject userAchievementsContainer;
+        [Tooltip("When enabled, the achievements container is kept disabled at all times and is never activated at runtime.")]
+        [SerializeField] private bool forceHideUserAchievementsContainer = false;
         [SerializeField] private Image[] achievementsImageCollection;
         [SerializeField] private TMP_Text usernameLabel;
         [SerializeField] private TMP_Text scoreLabel;
@@ -60,6 +62,23 @@ namespace ProDomino.GameModes
 
             // By default, disable the glow effect
             glowCanvasGroup?.SetActive(false);
+
+            EnforceHiddenUserAchievementsContainer();
+        }
+
+        private void LateUpdate()
+        {
+            // Guarantees the container stays disabled even if any other script or animation tries to enable it
+            EnforceHiddenUserAchievementsContainer();
+        }
+
+        /// <summary>
+        /// Keeps the user achievements container disabled when <see cref="forceHideUserAchievementsContainer"/> is set.
+        /// </summary>
+        private void EnforceHiddenUserAchievementsContainer()
+        {
+            if (forceHideUserAchievementsContainer && userAchievementsContainer && userAchievementsContainer.activeSelf)
+                userAchievementsContainer.SetActive(false);
         }
 
         /// <summary>
@@ -102,9 +121,9 @@ namespace ProDomino.GameModes
                         Debug.LogWarning("Achievement Image is not assigned in the ScoreUI.");
                 }
 
-                // Set container active if any achievement is active
+                // Set container active if any achievement is active (unless it is forced to stay hidden)
                 if (userAchievementsContainer)
-                    userAchievementsContainer.SetActive(achievementsImageCollection.Any(x => x.gameObject.activeSelf));
+                    userAchievementsContainer.SetActive(!forceHideUserAchievementsContainer && achievementsImageCollection.Any(x => x.gameObject.activeSelf));
                 else
                 {
                     Debug.LogWarning("User Achievements Container is not assigned in the ScoreUI.");
