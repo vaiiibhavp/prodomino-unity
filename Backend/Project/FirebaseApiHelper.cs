@@ -729,6 +729,35 @@ internal class FirebaseApiHelper
     }
 
     /// <summary>
+    /// Reads a document from Firestore authenticated as the backend (the same identity used for club writes) instead of
+    /// the player. Callers must check that the player is allowed to see the document before calling it.
+    /// </summary>
+    internal static async Task<string?> GetDocumentAsBackendAsync(
+        IExecutionContext executionContext,
+        IGameApiClient gameApiClient,
+        string collection,
+        string documentId,
+        ILogger? logger = null)
+    {
+        if (executionContext is null || gameApiClient is null || string.IsNullOrEmpty(collection) || string.IsNullOrEmpty(documentId))
+            throw new ArgumentException("Arguments cannot be null or empty");
+
+        var headers = await GetBackendAuthHeadersAsync(executionContext, gameApiClient);
+
+        var endpoint = $"v1/projects/{FirebaseBackend._firebaseConfigData.projectId}/databases/(default)/documents/{collection}/{documentId}";
+        try
+        {
+            var response = await ExecuteRequestAsync(endpoint, null, Method.Get, customHeaders: headers, firebaseService: FirebaseService.Firestore);
+            return response.Content;
+        }
+        catch (Exception ex)
+        {
+            logger?.LogError(ex, "Error getting document from Firestore as backend:\n{Message}", ex.Message);
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Reads all documents from a Firestore collection.
     /// </summary>
     internal static async Task<string?> GetCollectionAsync(
@@ -1069,6 +1098,29 @@ internal class FirebaseApiHelper
             { "Authorization", $"Bearer {(string.IsNullOrEmpty(accessToken) ? idToken: accessToken)}" }
         };
 
+        return await QueryClubRankAsync(headers, collection, targetClubId);
+    }
+
+    /// <summary>
+    /// Same as <see cref="GetClubRankAsync"/> but authenticated as the backend instead of the player, so it doesn't
+    /// depend on the player's Firebase token (e-mail/password accounts can be refused by the Firestore rules).
+    /// </summary>
+    internal static async Task<int?> GetClubRankAsBackendAsync(
+        IExecutionContext executionContext,
+        IGameApiClient gameApiClient,
+        string collection,
+        string targetClubId)
+    {
+        if (executionContext is null || gameApiClient is null || string.IsNullOrEmpty(collection))
+            throw new ArgumentException("Invalid Firestore parameters");
+
+        var headers = await GetBackendAuthHeadersAsync(executionContext, gameApiClient);
+        return await QueryClubRankAsync(headers, collection, targetClubId);
+    }
+
+    /// <summary>Runs the clubs-by-score query with the given auth headers and returns the 1-based position of the club.</summary>
+    private static async Task<int?> QueryClubRankAsync(Dictionary<string, string> headers, string collection, string targetClubId)
+    {
         // Firestore runQuery endpoint
         var endpoint = $"v1/projects/{FirebaseBackend._firebaseConfigData.projectId}/databases/(default)/documents:runQuery";
 

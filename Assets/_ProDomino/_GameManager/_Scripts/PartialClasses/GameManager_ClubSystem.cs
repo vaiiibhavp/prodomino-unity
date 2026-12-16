@@ -36,6 +36,9 @@ namespace ProDomino.GameSystem
         public bool WasSubscribeToClubChatProperly { get; private set; }
         public bool WasUnsubscribeToClubChatProperly { get; private set; }
 
+        // True when the last direct (jslib) Firestore club read was refused, so the backend can be asked instead
+        private bool lastClubDataClientReadFailed;
+
         private void Awake_ClubSystem()
         {
             onGetClubChatData ??= new();
@@ -122,6 +125,7 @@ namespace ProDomino.GameSystem
 
             // Mark as waiting
             waitingDictionary[Consts.CollectionKeys.GetClubData] = true;
+            lastClubDataClientReadFailed = false;
 
             // Check if the platform is valid for using JSlib (WebGL)
             if (IsValidPlatformToUseJSlib())
@@ -153,47 +157,65 @@ namespace ProDomino.GameSystem
 
                 // Force a reset to avoid waiting loops
                 waitingDictionary[Consts.CollectionKeys.GetClubData] = false;
-            } 
+
+                // The direct read uses the player's Firebase session, which Firestore can refuse for e-mail/password accounts
+                // (Google accounts are allowed). Ask the backend instead so the club doesn't disappear for those players.
+                if (lastClubDataClientReadFailed)
+                {
+                    Debug.LogWarning("Direct Firestore club read failed - fetching the club data through the backend");
+                    waitingDictionary[Consts.CollectionKeys.GetClubData] = true;
+                    await RefreshFirestoreClubDataFromBackend(showLoading);
+                }
+            }
             else
             {
                 Debug.LogWarning("Firestore client is only available on WebGL platform - Simulating club data fetch in editor");
-                var dataEncrypted = authManager.SerializeAndEncryptData(new()
+                await RefreshFirestoreClubDataFromBackend(showLoading);
+            }
+        }
+
+        /// <summary>
+        /// Fetches the player club data through the backend (Cloud Code), which reads Firestore with its own credentials.
+        /// The GetClubData waiting flag must be set before calling it; it is reset when the request ends.
+        /// </summary>
+        private async UniTask RefreshFirestoreClubDataFromBackend(bool showLoading)
+        {
+            var dataEncrypted = authManager.SerializeAndEncryptData(new()
+            {
+                ["clubName"] = UGSPlayerClubName,
+            });
+
+            var clubEncryptedData = await HandleProcess_GameManagerProxy
+                (uniTask: () => module.TryToGetClubData(dataEncrypted).AsUniTask(),
+                taskId: nameof(module.TryToGetClubData),
+                showLoading: showLoading);
+
+            var clubDataResponse = default(FirestoreClubDataResponse);
+
+            try
+            {
+                clubDataResponse = authManager.DeserializeAndDecryptData<FirestoreClubDataResponse>(clubEncryptedData);
+
+                if (clubDataResponse is null)
                 {
-                    ["clubName"] = UGSPlayerClubName,
-                });
-
-                var clubEncryptedData = await HandleProcess_GameManagerProxy
-                    (uniTask: () => module.TryToGetClubData(dataEncrypted).AsUniTask(),
-                    taskId: nameof(module.TryToGetClubData),
-                    showLoading: showLoading);
-
-                var clubDataResponse = default(FirestoreClubDataResponse);
-
-                try
-                {
-                    clubDataResponse = authManager.DeserializeAndDecryptData<FirestoreClubDataResponse>(clubEncryptedData);
-
-                    if (clubDataResponse is null)
-                    {
-                        OnFailToGetClubData("Failed to deserialize Firestore club data response.");
-                        return;
-                    }
-
-                    PlayerClubData = clubDataResponse.playerClubData;
-                    if (PlayerClubData is not null)
-                        Debug.Log($"Successfully retrieved club data for club: {UGSPlayerClubName} with {PlayerClubData.members?.Count ?? 0} members.");
-                    else
-                        Debug.LogWarning("Failed to deserialize club data from Firestore.");
+                    OnFailToGetClubData("Failed to deserialize Firestore club data response.");
+                    return;
                 }
-                catch (Exception ex)
-                {
-                    Debug.LogError($"Exception while deserializing Firestore club data response: {ex.Message}");
-                }
-                finally
-                {
-                    // Reset the waiting flag when the callback is called
-                    waitingDictionary[Consts.CollectionKeys.GetClubData] = false;
-                }
+
+                PlayerClubData = clubDataResponse.playerClubData;
+                if (PlayerClubData is not null)
+                    Debug.Log($"Successfully retrieved club data for club: {UGSPlayerClubName} with {PlayerClubData.members?.Count ?? 0} members.");
+                else
+                    Debug.LogWarning("Failed to deserialize club data from Firestore.");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"Exception while deserializing Firestore club data response: {ex.Message}");
+            }
+            finally
+            {
+                // Reset the waiting flag when the callback is called
+                waitingDictionary[Consts.CollectionKeys.GetClubData] = false;
             }
         }
 
@@ -253,6 +275,7 @@ namespace ProDomino.GameSystem
             // Reset the waiting flag
             waitingDictionary[Consts.CollectionKeys.GetClubData] = false;
             PlayerClubData = null;
+            lastClubDataClientReadFailed = true;
 
             Debug.LogWarning($"Failed to get club data from Firestore: {output}");
         }

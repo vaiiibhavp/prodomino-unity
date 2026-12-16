@@ -39,31 +39,26 @@ namespace Backend.ClubSystem
             if (!data.TryGetValue("clubName", out var clubNameToken) || clubNameToken is not string clubName)
                 throw new ArgumentException("Missing or invalid club");
 
-            var firebaseIDTokenKey = CloudSaveProperties.FirebaseIDToken.ToString();
-            var firebaseRefreshTokenKey = CloudSaveProperties.FirebaseRefreshToken.ToString();
-
-            // Load current player data
+            // Only the player's own club can be read: the one the backend registered in their cloud save
+            var clubKey = CloudSaveProperties.Club.ToString();
             var playerDataResponse = await UGSApiHelper.ProtectedLoadData(
                 _gameApiClient, executionContext,
-                customID: null, 
-                alternativePlayerID: null, 
+                customID: null,
+                alternativePlayerID: null,
                 isThrowingException: false,
-                firebaseIDTokenKey,
-                firebaseRefreshTokenKey);
+                clubKey);
 
-            // Validate entry data
-            var firebaseIDTokenObj = playerDataResponse?.FirstOrDefault(x => x?.key == firebaseIDTokenKey)?.value?.ToObject<string>();
-            var firebaseRefreshTokenObj = playerDataResponse?.FirstOrDefault(x => x?.key == firebaseRefreshTokenKey)?.value?.ToObject<string>();
+            var playerClubName = playerDataResponse?.FirstOrDefault(x => x?.key == clubKey)?.value?.ToObject<string>();
+            if (string.IsNullOrEmpty(playerClubName) || !string.Equals(playerClubName, clubName, StringComparison.Ordinal))
+                throw new ArgumentException("The player doesn't belong to the requested club.");
 
-            if (firebaseIDTokenObj is not string firebaseIDToken || string.IsNullOrEmpty(firebaseIDToken)
-                || firebaseRefreshTokenObj is not string firebaseRefreshToken || string.IsNullOrEmpty(firebaseRefreshToken))
-                throw new ArgumentException("Firebase ID token or refresh token is missing.");
-
-            // Create the path used in Firestore to get the club data
-            var clubDataJson = await FirebaseApiHelper.GetDocumentAsync
-                (firebaseIDToken, 
-                firebaseRefreshToken, 
-                collection: FirebaseApiHelper.clubsCollectionIdKey, 
+            // Read as the backend (the identity that creates and updates clubs) instead of with the player's Firebase token.
+            // The player's token can be refused by Firestore for e-mail/password accounts, which made a newly created club
+            // disappear from the Club screen while it kept working for Google accounts.
+            var clubDataJson = await FirebaseApiHelper.GetDocumentAsBackendAsync
+                (executionContext,
+                _gameApiClient,
+                collection: FirebaseApiHelper.clubsCollectionIdKey,
                 documentId: clubName,
                 _logger);
 
@@ -79,31 +74,32 @@ namespace Backend.ClubSystem
             if (clubData is not null)
             {
                 // Get club rank and update club data with it
-                var clubRank = await FirebaseApiHelper.GetClubRankAsync(
-                    firebaseIDToken,
-                    firebaseRefreshToken,
-                    collection: FirebaseApiHelper.clubsCollectionIdKey,
-                    targetClubId: clubName,
-                    _logger);
+                var clubRank = default(int?);
+                try
+                {
+                    clubRank = await FirebaseApiHelper.GetClubRankAsBackendAsync(
+                        executionContext,
+                        _gameApiClient,
+                        collection: FirebaseApiHelper.clubsCollectionIdKey,
+                        targetClubId: clubName);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to get the rank of club {ClubName}", clubName);
+                }
 
+                // The club exists, so return it even if its live rank couldn't be calculated (it keeps its stored rank)
                 if (clubRank.HasValue)
-                { 
+                {
                     _logger.LogInformation($"Club '{clubName}' rank: {clubRank.Value}");
                     clubData.clubRank = clubRank.Value;
-
-                    // Fill the response
-                    clubResponse.playerClubData = clubData;
-                    clubResponse.clubResponseCodeType = Enums.ClubResponseCodeType.Success;
                 }
                 else
-                { 
-                    _logger.LogWarning($"Club '{clubName}' not found in ranking.");
+                    _logger.LogWarning($"Club '{clubName}' not found in ranking. Keeping its stored rank.");
 
-                    // Fill the response
-                    clubResponse.playerClubData = null;
-                    clubResponse.clubResponseCodeType = Enums.ClubResponseCodeType.ClubNotFound;
-                    clubResponse.message = "Club not found in ranking.";
-                }
+                // Fill the response
+                clubResponse.playerClubData = clubData;
+                clubResponse.clubResponseCodeType = Enums.ClubResponseCodeType.Success;
             }
             else
             { 
