@@ -385,6 +385,15 @@ namespace ProDomino.Dashboard.Editor
                 return this;
             }
 
+            public P Scale(float k)
+            {
+                var s = Snap;
+                s.localScale = new Vector3(k, k, 1f);
+                e.Portrait = s;
+                e.OverriddenParts |= ResponsiveElement.Parts.Scale;
+                return this;
+            }
+
             public P Spacing(float spacing, RectOffset padding = null)
             {
                 var s = Snap;

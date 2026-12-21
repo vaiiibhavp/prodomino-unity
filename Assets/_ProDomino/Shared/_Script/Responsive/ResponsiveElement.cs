@@ -23,6 +23,7 @@ namespace ProDomino.Shared.Responsive
             LayoutGroup = 4,
             Grid = 8,
             LayoutElement = 16,
+            Scale = 32,
         }
 
         public enum Visibility
@@ -51,6 +52,7 @@ namespace ProDomino.Shared.Responsive
             public int constraintCount;
             public Vector2 minSize, preferredSize, flexibleSize;
             public bool ignoreLayout;
+            public Vector3 localScale;
         }
 
         [SerializeField] private Parts parts;
@@ -95,6 +97,23 @@ namespace ProDomino.Shared.Responsive
         }
 
         private void OnDestroy() => ResponsiveLayout.Unregister(this);
+
+        // Hidden through the CanvasGroup for this orientation: other scripts may still show or hide the
+        // element (e.g. a button that appears on sign-in). Their change is kept as the value to restore
+        // in the other orientation, and the element stays hidden in this one.
+        [NonSerialized] private CanvasGroup hiddenGroup;
+
+        private void LateUpdate()
+        {
+            if (!hiddenGroup) return;
+            if (hiddenGroup.alpha <= 0f && !hiddenGroup.interactable && !hiddenGroup.blocksRaycasts) return;
+            desktopGroupAlpha = hiddenGroup.alpha;
+            desktopGroupInteractable = hiddenGroup.interactable;
+            desktopGroupBlocksRaycasts = hiddenGroup.blocksRaycasts;
+            hiddenGroup.alpha = 0f;
+            hiddenGroup.interactable = false;
+            hiddenGroup.blocksRaycasts = false;
+        }
 
         /// <summary>Switches to the profile <see cref="ResponsiveLayout"/> currently reports.</summary>
         public void ApplyCurrent()
@@ -152,9 +171,11 @@ namespace ProDomino.Shared.Responsive
                 group.alpha = 0f;
                 group.interactable = false;
                 group.blocksRaycasts = false;
+                hiddenGroup = group;
             }
             else
             {
+                hiddenGroup = null;
                 group.alpha = desktopGroupAlpha;
                 group.interactable = desktopGroupInteractable;
                 group.blocksRaycasts = desktopGroupBlocksRaycasts;
@@ -163,7 +184,7 @@ namespace ProDomino.Shared.Responsive
 
         private Snapshot Capture()
         {
-            var s = new Snapshot();
+            var s = new Snapshot { localScale = transform.localScale };
             if (transform is RectTransform rt)
             {
                 s.anchorMin = rt.anchorMin; s.anchorMax = rt.anchorMax; s.pivot = rt.pivot;
@@ -201,6 +222,8 @@ namespace ProDomino.Shared.Responsive
                 rt.sizeDelta = s.sizeDelta; rt.anchoredPosition = s.anchoredPosition;
                 if (!restoringDesktop) ApplySafeArea(rt, insets);
             }
+            if ((parts & Parts.Scale) != 0 && s.localScale != Vector3.zero)
+                transform.localScale = s.localScale;
             if ((parts & Parts.FontSize) != 0 && TryGetComponent<TMP_Text>(out var text))
             {
                 text.fontSize = s.fontSize;
