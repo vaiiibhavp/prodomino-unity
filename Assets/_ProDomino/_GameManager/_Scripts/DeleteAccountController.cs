@@ -46,6 +46,10 @@ namespace ProDomino.GameSystem
         private PromptFadeController promptFadeController;
         private double timeElapse;
         private string defaultConfirmButtonText;
+        private bool isDeleting;
+
+        // Seconds the success message stays on screen before the app reloads
+        private const float successMessageSeconds = 2.5f;
 
         private const string localize_tablet = "DeleteAccountTable";
 
@@ -122,9 +126,11 @@ namespace ProDomino.GameSystem
                 confirmButtonLabel.text = $"{defaultConfirmButtonText}{(!isTimerVisible ? string.Empty : $" ({Mathf.RoundToInt((float)timeElapse)})")}";
             }
 
-            // Prevent empty confirmation submissions
+            // Prevent empty confirmation submissions, and keep the button locked while a request is in flight
+            // (this loop used to re-enable it on the next frame, allowing duplicate deletion requests)
             confirmButton.interactable =
-                (!isValidatingEmail || !string.IsNullOrEmpty(confirmationInputfield.text))
+                !isDeleting
+                && (!isValidatingEmail || !string.IsNullOrEmpty(confirmationInputfield.text))
                 && timeElapse <= 0;
         }
 
@@ -146,70 +152,131 @@ namespace ProDomino.GameSystem
                 return;
             }
 
-            // Disable UI interaction to avoid double submission
-            DetermineBlockInteractivity(false);
+            // Only one deletion request at a time
+            if (isDeleting)
+                return;
 
-            // Encrypt confirmation email before sending to backend
-            var dataEncrypted = authManager.SerializeAndEncryptData(new()
+            if (!authManager || !gameManager || module is null)
             {
-                ["confirmationEmail"] = confirmationInputfield.text
-            });
-
-            // Call Cloud Code delete account function
-            // All retries and logic are handled by the backend
-            var encryptedResponse = await gameManager.HandleProcess_GameManagerProxy(
-                uniTask: () => module.DeleteAccount(dataEncrypted).AsUniTask(),
-                taskId: nameof(module.DeleteAccount),
-                showLoading: true,
-                shouldIgnoreTryAgainProcess: false);
-
-            // Transport-level failure
-            if (string.IsNullOrEmpty(encryptedResponse))
-            {
-                Debug.LogError("DeleteAccountController: Empty response from backend");
+                Debug.LogError("DeleteAccountController: auth/game manager or Cloud Code module is missing");
                 ShowFeedbackToClient("Failed to delete account. Try again later");
                 return;
             }
 
-            // Decrypt and deserialize backend response
-            var accountDeletionResponse =
-                authManager.DeserializeAndDecryptData<AccountDeletionResponse>(encryptedResponse);
+            isDeleting = true;
 
-            if (accountDeletionResponse is null)
+            // Disable UI interaction to avoid double submission
+            DetermineBlockInteractivity(false);
+
+            try
             {
-                Debug.LogError("DeleteAccountController: Failed to deserialize response");
-                ShowFeedbackToClient("A problem occurred. Try again later");
-                return;
-            }
+                // Encrypt confirmation data before sending to backend.
+                // leaderboardIds is required by the backend to remove the player's UGS leaderboard scores;
+                // it was never sent, so the backend threw halfway through the deletion.
+                var dataEncrypted = authManager.SerializeAndEncryptData(new()
+                {
+                    ["confirmationEmail"] = confirmationInputfield.text,
+                    ["leaderboardIds"] = GameModeLeaderboards.GetAllLeaderboardIds()
+                });
 
-            // Backend explicitly denied deletion
-            if (accountDeletionResponse.reason is not DenyDeletionReason.None ||
-                !string.IsNullOrEmpty(accountDeletionResponse.message))
+                // Call Cloud Code delete account function. All retries live in the backend, so here it runs exactly once:
+                // - no client timeout: the 10s default fired before a full deletion could finish and reported a false failure
+                // - no automatic retries / background auto-recovery: re-sending a destructive request against a
+                //   half-deleted account only made it fail differently
+                // - exceptions come back to us so the user gets a message instead of an endless loading screen
+                string encryptedResponse;
+                try
+                {
+                    encryptedResponse = await gameManager.HandleProcess_GameManagerProxy(
+                        uniTask: () => module.DeleteAccount(dataEncrypted).AsUniTask(),
+                        taskId: nameof(module.DeleteAccount),
+                        showLoading: true,
+                        shouldIgnoreTryAgainProcess: true,
+                        returnExceptionOnError: true,
+                        shouldRetrySomeTimes: false,
+                        isUsingTimeOut: false);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError($"DeleteAccountController: DeleteAccount Cloud Code call failed.\n{ex}");
+                    ShowFeedbackToClient("Failed to delete account. Try again later");
+                    return;
+                }
+
+                // Transport-level failure
+                if (string.IsNullOrEmpty(encryptedResponse))
+                {
+                    Debug.LogError("DeleteAccountController: Empty response from backend");
+                    ShowFeedbackToClient("Failed to delete account. Try again later");
+                    return;
+                }
+
+                // Decrypt and deserialize backend response
+                var accountDeletionResponse =
+                    authManager.DeserializeAndDecryptData<AccountDeletionResponse>(encryptedResponse);
+
+                if (accountDeletionResponse is null)
+                {
+                    Debug.LogError("DeleteAccountController: Failed to deserialize response");
+                    ShowFeedbackToClient("A problem occurred. Try again later");
+                    return;
+                }
+
+                // Backend explicitly denied deletion
+                if (accountDeletionResponse.reason is not DenyDeletionReason.None ||
+                    !string.IsNullOrEmpty(accountDeletionResponse.message))
+                {
+                    Debug.LogWarning(
+                        $"DeleteAccountController: Backend denied deletion. " +
+                        $"Reason={accountDeletionResponse.reason}, " +
+                        $"Message={accountDeletionResponse.message}");
+
+                    ShowFeedbackToClient(string.IsNullOrEmpty(accountDeletionResponse.message)
+                        ? "Failed to delete account. Try again later"
+                        : accountDeletionResponse.message);
+                    return;
+                }
+
+                Debug.Log("DeleteAccountController: Account deleted by backend. Signing out...");
+
+                // At this point deletion is confirmed successful. Sign out before clearing local data.
+                // The UGS account no longer exists server-side, so don't ask SignOut to delete it again
+                // (isForcingDeleteAccount: false), and never let a sign-out hiccup block the logout below.
+                try
+                {
+                    await gameManager.HandleProcess_GameManagerProxy(
+                        uniTask: () => authManager.SignOut(true, true, true, false),
+                        taskId: $"{nameof(authManager.SignOut)}_DeletingAccount",
+                        showLoading: true,
+                        shouldIgnoreTryAgainProcess: true,
+                        returnExceptionOnError: true,
+                        shouldRetrySomeTimes: false);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"DeleteAccountController: Sign out after deletion failed, reloading anyway.\n{ex.Message}");
+                }
+
+                ShowFeedbackToClient("Account was deleted successfully");
+
+                // Clear all local persisted data
+                PlayerPrefs.DeleteAll();
+                PlayerPrefs.Save();
+
+                // Let the player read the confirmation, then force a full reload to prevent zombie sessions
+                await UniTask.Delay(TimeSpan.FromSeconds(successMessageSeconds), DelayType.Realtime);
+                HardReload();
+            }
+            catch (Exception ex)
             {
-                Debug.Log(
-                    $"DeleteAccountController: Backend denied deletion. " +
-                    $"Reason={accountDeletionResponse.reason}, " +
-                    $"Message={accountDeletionResponse.message}");
-
-                ShowFeedbackToClient(accountDeletionResponse.message);
-                return;
+                // Anything unexpected (encryption, decryption...) must still unlock the popup and tell the player
+                Debug.LogError($"DeleteAccountController: Unexpected error while deleting the account.\n{ex}");
+                ShowFeedbackToClient("Failed to delete account. Try again later");
             }
-
-            // At this point deletion is confirmed successful
-            // Sign out before clearing local data
-            await gameManager.HandleProcess_GameManagerProxy(
-                uniTask: () => authManager.SignOut(true, true, true, true),
-                taskId: $"{nameof(authManager.SignOut)}_DeletingAccount",
-                showLoading: true,
-                shouldIgnoreTryAgainProcess: false);
-
-            ShowFeedbackToClient("Account was deleted successfully");
-
-            // Clear all local persisted data
-            PlayerPrefs.DeleteAll();
-
-            // Force full reload to prevent zombie sessions
-            HardReload();
+            finally
+            {
+                isDeleting = false;
+            }
 
             #region Nested Helpers
 
@@ -218,15 +285,16 @@ namespace ProDomino.GameSystem
             /// </summary>
             void ShowFeedbackToClient(string message)
             {
+                DetermineBlockInteractivity(true);
+                HideDeleteAccountPopUp();
+
                 if (!promptFadeController)
                 {
                     Debug.LogError(
-                        "DeleteAccountController: Cannot show feedback, prompt reference missing");
+                        $"DeleteAccountController: Cannot show feedback, prompt reference missing. Message: {message}");
                     return;
                 }
 
-                DetermineBlockInteractivity(true);
-                HideDeleteAccountPopUp();
                 promptFadeController.Fade(message, 4);
             }
 

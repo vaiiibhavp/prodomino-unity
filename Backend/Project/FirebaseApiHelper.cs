@@ -2524,6 +2524,17 @@ internal class FirebaseApiHelper
                 response.StatusCode,
                 response.Content);
 
+            // The function answers its own step failures with a 4xx/5xx JSON body carrying success/retryable/step/error:
+            // keep that decision instead of collapsing every failure into null (which was always retried).
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(response.Content)
+                    && JsonConvert.DeserializeObject<DeleteUserResponse>(response.Content) is { } failedResponse
+                    && !string.IsNullOrEmpty(failedResponse.error))
+                    return failedResponse;
+            }
+            catch (JsonException) { /* plain-text error (401/403/405): fall through */ }
+
             return null; // Cloud Code infra error, not retryable here
         }
 

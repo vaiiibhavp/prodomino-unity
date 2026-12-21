@@ -80,6 +80,7 @@ async function removeUserFromClubs(firebaseUid) {
   const batch = db.batch();
 
   const clubsToDelete = [];
+  let pendingUpdates = 0;
 
   clubsSnapshot.forEach(clubDoc => {
     const members = clubDoc.data().members;
@@ -101,10 +102,13 @@ async function removeUserFromClubs(firebaseUid) {
       clubsToDelete.push(clubDoc.id);
     } else {
       batch.update(clubDoc.ref, { members: newMembers });
+      pendingUpdates++;
     }
   });
 
-  if (batch._ops?.length) {
+  // Count the updates ourselves instead of reading the SDK's private `batch._ops` field,
+  // which is not part of the public API and can change between firebase-admin versions.
+  if (pendingUpdates > 0) {
     await batch.commit();
   }
 
@@ -131,7 +135,16 @@ async function removeUserFromRTDB(unityPlayerId) {
 
 
 async function removeUserFromAuth(uid) {
-  await admin.auth().deleteUser(uid);
+  try {
+    await admin.auth().deleteUser(uid);
+  } catch (err) {
+    // Already gone (e.g. an earlier attempt got this far): deletion is idempotent, not a failure
+    if (err?.code === "auth/user-not-found") {
+      console.warn(`removeUserFromAuth: user ${uid} was already deleted`);
+      return;
+    }
+    throw err;
+  }
 }
 
 async function removePlayerFromAllLeaderboards(unityPlayerId, nationality) {

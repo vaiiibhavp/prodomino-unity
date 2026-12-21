@@ -39,6 +39,12 @@ public class DeleteAccountModule(ILogger<DeleteAccountModule> logger, IGameApiCl
     private readonly bool isValidatingEmail = false;
 
     /// <summary>
+    /// Upper bound, in seconds, for the retries of one deletion step, so the whole request stays well
+    /// inside the Cloud Code execution limit and the client's wait.
+    /// </summary>
+    private const int MaxStepSeconds = 12;
+
+    /// <summary>
     /// Entry point for account deletion triggered by the player.
     /// This function performs:
     /// 1. Context and input validation
@@ -82,9 +88,23 @@ public class DeleteAccountModule(ILogger<DeleteAccountModule> logger, IGameApiCl
         if (isValidatingEmail && string.IsNullOrEmpty(confirmationEmail))
             throw new ArgumentException("Invalid or missing confirmationEmail.");
 
+        // UGS leaderboard IDs whose player score must be removed. These are validated here, BEFORE any destructive step:
+        // previously a missing value only threw once Firebase and Cloud Save data were already wiped, leaving the account
+        // half-deleted (UGS account alive, its data gone) and every later attempt failing on the missing Cloud Save keys.
         var leaderboardIds = data.TryGetValue("leaderboardIds", out var leaderboardIdsObj) && leaderboardIdsObj is JArray leaderboardIdsJArray
             ? leaderboardIdsJArray.ToObject<string[]>()
+                ?.Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct()
+                .ToArray()
             : null;
+
+        if (leaderboardIds is null)
+        {
+            _logger.LogError($"DeleteAccount called without 'leaderboardIds' by player {playerId}. Nothing was deleted.");
+            return EncryptResponse(executionContext, BuildDeletionResponse(
+                DenyDeletionReason.FailedToDeleteUGSData,
+                "Your game is out of date. Please update the game and try again"));
+        }
 
         var emailKey = CloudSaveProperties.Email.ToString();
         var accountCreationAtKey = CloudSaveProperties.AccountCreatedAt.ToString();
@@ -154,15 +174,17 @@ public class DeleteAccountModule(ILogger<DeleteAccountModule> logger, IGameApiCl
             return firebaseDataEliminationErrorResponse;
         _logger.LogInformation($"Success deleting firebase account of the user with firebase id {firebaseIdString}. Proceding to delete UGS data...");
 
+        // Leaderboard scores go before Cloud Save: Cloud Save holds the keys (FirebaseID, AccountCreatedAt) this
+        // function needs, so wiping it last keeps a failed attempt retryable.
+        var ugsScoresEliminationErrorResponse = await DeletePlayerScoresFromLeaderboardsAsync();
+        if (!string.IsNullOrEmpty(ugsScoresEliminationErrorResponse))
+            return ugsScoresEliminationErrorResponse;
+        _logger.LogInformation($"Success deleting player scores from leaderboards of the user with unity id {playerId}. Proceding to delete UGS data...");
+
         var ugsDataEliminationErrorResponse = await DeletingUGSData();
         if (!string.IsNullOrEmpty(ugsDataEliminationErrorResponse))
             return ugsDataEliminationErrorResponse;
         _logger.LogInformation($"Success deleting UGS data of the user with unity id {playerId}. Proceding to delete UGS account...");
-
-        var ugsScoresEliminationErrorResponse = await DeletePlayerScoresFromLeaderboardsAsync();
-        if (!string.IsNullOrEmpty(ugsScoresEliminationErrorResponse))
-            return ugsScoresEliminationErrorResponse;
-        _logger.LogInformation($"Success deleting player scores from leaderboards of the user with unity id {playerId}. Proceding to delete UGS account...");
 
         var ugsAccountEliminationErrorResponse = await DeletingUGSAccount();
         if (!string.IsNullOrEmpty(ugsAccountEliminationErrorResponse))
@@ -196,14 +218,16 @@ public class DeleteAccountModule(ILogger<DeleteAccountModule> logger, IGameApiCl
                     _logger.LogWarning(
                         $"Failed attempt {attempts} deleting firebase account. Error:\n{deleteFirebaseAccountResponse.error}");
 
+                attempts++;
+
+                // Only wait when another attempt is coming (this used to delay even after a success)
+                if (deleteFirebaseAccountResponse is { success: true } or { success: false, retryable: false })
+                    break;
+
                 await Task.Delay(delayMs);
                 delayMs = Math.Min(delayMs * 2, 4000); // cap at 4s
-                attempts++;
             }
-            while (
-                deleteFirebaseAccountResponse is null or { success: false, retryable: true }
-                && (DateTime.UtcNow - startingTime).TotalSeconds < 30
-            );
+            while ((DateTime.UtcNow - startingTime).TotalSeconds < MaxStepSeconds);
 
 
             if (deleteFirebaseAccountResponse is null or { success: false })
@@ -258,14 +282,14 @@ public class DeleteAccountModule(ILogger<DeleteAccountModule> logger, IGameApiCl
                     _logger.LogWarning($"Failed attempt {attempts} trying to delete UGS account data of user with unity id {playerId}. " +
                         $"\n\nCurrent status is: \nPublic: {isPublicDataDeleted}, Protected: {isProtectedDataDeleted}, Private: {isPrivateDataDeleted}");
 
+                attempts++;
+                if (isPublicDataDeleted && isProtectedDataDeleted && isPrivateDataDeleted)
+                    break;
+
                 await Task.Delay(delayMs);
                 delayMs = Math.Min(delayMs * 2, 4000); // cap at 4s
-                attempts++;
             }
-            while (
-                (!isPublicDataDeleted || !isProtectedDataDeleted || !isPrivateDataDeleted)
-                && (DateTime.UtcNow - startingTime).TotalSeconds < 30
-            );
+            while ((DateTime.UtcNow - startingTime).TotalSeconds < MaxStepSeconds);
 
             // If after retries the data couldn't be deleted, log an error and return a failure response
             if (!isPublicDataDeleted || !isProtectedDataDeleted || !isPrivateDataDeleted)
@@ -289,61 +313,49 @@ public class DeleteAccountModule(ILogger<DeleteAccountModule> logger, IGameApiCl
         /// </summary>
         async Task<string> DeletePlayerScoresFromLeaderboardsAsync()
         {
-            if (leaderboardIds is null)
-                throw new ArgumentNullException(nameof(leaderboardIds));
-
-            var ugsScoresWereSuccessfullyDeleted = false;
+            var ugsScoresWereSuccessfullyDeleted = leaderboardIds.Length == 0;
             var startingTime = DateTime.UtcNow;
             var attempts = 0;
             var delayMs = 500;
 
             var leaderboardsSuccessfullyDeleted = new HashSet<string>();
 
-            // Create delete tasks in parallel for efficiency
-            var deleteTasks = leaderboardIds.Select(async leaderboardId =>
+            while (!ugsScoresWereSuccessfullyDeleted)
             {
-                // Skip if this leaderboard was already successfully deleted in a previous attempt
-                if (leaderboardsSuccessfullyDeleted.Contains(leaderboardId))
-                    return;
+                var pendingIds = leaderboardIds.Where(id => !leaderboardsSuccessfullyDeleted.Contains(id)).ToArray();
+                _logger.LogInformation($"Starting attempt {attempts} trying to delete player scores from leaderboards. PlayerId: {executionContext.PlayerId}, LeaderboardIds: {string.Join(", ", pendingIds)}");
 
-                logger?.LogInformation(
-                    "Deleting score for player {PlayerId} from leaderboard {LeaderboardId}",
-                    executionContext.PlayerId, leaderboardId);
-
-                // Official UGS Leaderboards delete score call
-                try
+                // Delete the pending scores in parallel
+                await Task.WhenAll(pendingIds.Select(async leaderboardId =>
                 {
-                    var wasDeletedSuccessfully = await UGSApiHelper.DeleteLeaderboardScore(
-                        executionContext: executionContext, gameApiClient: _gameApiClient, 
-                        leaderboardId: leaderboardId, 
-                        _logger: logger);
+                    try
+                    {
+                        // Official UGS Leaderboards delete score call (a missing score counts as deleted)
+                        var wasDeletedSuccessfully = await UGSApiHelper.DeleteLeaderboardScore(
+                            executionContext: executionContext, gameApiClient: _gameApiClient,
+                            leaderboardId: leaderboardId,
+                            _logger: _logger);
 
-                    // If successful, add to the set of successfully deleted leaderboards
-                    if (wasDeletedSuccessfully)
-                        lock (leaderboardsSuccessfullyDeleted)
-                            leaderboardsSuccessfullyDeleted.Add(leaderboardId);
-                }
-                catch (UGSException) { }
-            });
-            do
-            {
-                _logger.LogInformation($"Starting attempt {attempts} trying to delete player scores from leaderboards. PlayerId: {executionContext.PlayerId}, LeaderboardIds: {string.Join(", ", leaderboardIds)}");
+                        if (wasDeletedSuccessfully)
+                            lock (leaderboardsSuccessfullyDeleted)
+                                leaderboardsSuccessfullyDeleted.Add(leaderboardId);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning($"Couldn't delete score of player {executionContext.PlayerId} from leaderboard {leaderboardId}: {ex.Message}");
+                    }
+                }));
 
-                // Await all deletions
-                await Task.WhenAll(deleteTasks);
-
-                // Check if all leaderboards were successfully deleted
                 ugsScoresWereSuccessfullyDeleted = leaderboardsSuccessfullyDeleted.Count == leaderboardIds.Length;
+                attempts++;
 
-                if (!ugsScoresWereSuccessfullyDeleted)
-                    _logger.LogWarning($"Failed attempt {attempts} trying to delete player scores from leaderboards. PlayerId: {executionContext.PlayerId}, LeaderboardIds: {string.Join(", ", leaderboardIds)}. Successfully deleted from: {string.Join(", ", leaderboardsSuccessfullyDeleted)}");
+                if (ugsScoresWereSuccessfullyDeleted || (DateTime.UtcNow - startingTime).TotalSeconds >= MaxStepSeconds)
+                    break;
 
+                _logger.LogWarning($"Failed attempt {attempts} trying to delete player scores from leaderboards. PlayerId: {executionContext.PlayerId}. Successfully deleted from: {string.Join(", ", leaderboardsSuccessfullyDeleted)}");
                 await Task.Delay(delayMs);
                 delayMs = Math.Min(delayMs * 2, 4000); // cap at 4s
-                attempts++;
             }
-            while
-                (!ugsScoresWereSuccessfullyDeleted && (DateTime.UtcNow - startingTime).TotalSeconds < 30);
 
             // If after retries the scores couldn't be deleted, log an error and return a failure response
             if (!ugsScoresWereSuccessfullyDeleted)
@@ -376,15 +388,15 @@ public class DeleteAccountModule(ILogger<DeleteAccountModule> logger, IGameApiCl
                 _logger.LogInformation($"Starting attempt {attempts} trying to delete UGS account of user with unity id {playerId}");
                 ugsAccountWasSuccessfullyDeleted = await DeleteAccount(executionContext);
 
-                if (!ugsAccountWasSuccessfullyDeleted)
-                    _logger.LogWarning($"Failed attempt {attempts} trying to delete UGS account of user with unity id {playerId}");
+                attempts++;
+                if (ugsAccountWasSuccessfullyDeleted)
+                    break;
 
+                _logger.LogWarning($"Failed attempt {attempts} trying to delete UGS account of user with unity id {playerId}");
                 await Task.Delay(delayMs);
                 delayMs = Math.Min(delayMs * 2, 4000); // cap at 4s
-                attempts++;
             }
-            while
-                (!ugsAccountWasSuccessfullyDeleted && (DateTime.UtcNow - startingTime).TotalSeconds < 30);
+            while ((DateTime.UtcNow - startingTime).TotalSeconds < MaxStepSeconds);
 
             // If after retries the account couldn't be deleted, log an error and return a failure response
             if (!ugsAccountWasSuccessfullyDeleted)
