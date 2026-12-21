@@ -38,6 +38,8 @@ namespace ProDomino.Shared
         [SerializeField] private AnimationCurve dragAnimationCurve;
 
         [Header("Zoom Settings")]
+        [Tooltip("If true, the mouse scroll wheel zooms/moves the board on PC/WebGL. Off by default so the wheel never shifts the gameplay frame. Touch pinch-zoom is unaffected.")]
+        [SerializeField] private bool enableMouseWheelZoom = false;
         [Tooltip("Minimum zoom as a percentage of the board size.")]
         [Range(0.05f, 1f)][SerializeField] private float minZoomPercent = 0.6f;
         [Tooltip("Maximum zoom as a percentage of the board size.")]
@@ -345,6 +347,15 @@ namespace ProDomino.Shared
             } 
             else if (IsBlocked)
                 return;
+
+            // Mouse wheel must not zoom or displace the board during gameplay.
+            // Clear any residual zoom inertia so nothing keeps moving.
+            if (!enableMouseWheelZoom || Mouse.current == null)
+            {
+                zoomScalingVelocity = 0f;
+                zoomMovementVelocity = Vector2.zero;
+                return;
+            }
 
             var scroll = Mouse.current.scroll.ReadValue().y;
 
