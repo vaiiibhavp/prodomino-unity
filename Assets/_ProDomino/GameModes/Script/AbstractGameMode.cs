@@ -27,6 +27,37 @@ namespace ProDomino.GameModes
 {
     public abstract class AbstractGameMode : MonoBehaviour
     {
+        /// <summary>
+        /// Raised with true when the first gameplay board (match or replay) is initialized, and with false once the
+        /// last one is destroyed. A restart overlaps the old and new boards, so it raises nothing in between.
+        /// </summary>
+        public static event Action<bool> OnGameplayActiveChanged;
+        public static bool IsAnyGameplayActive => activeGameplayCount > 0;
+        private static int activeGameplayCount;
+        private bool isCountedAsGameplay;
+
+        // Statics survive entering Play mode when domain reload is disabled
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetGameplayState()
+        {
+            activeGameplayCount = 0;
+            OnGameplayActiveChanged = null;
+        }
+
+        private void SetCountedAsGameplay(bool isActive)
+        {
+            if (isCountedAsGameplay == isActive)
+                return;
+
+            isCountedAsGameplay = isActive;
+
+            bool wasAnyActive = IsAnyGameplayActive;
+            activeGameplayCount += isActive ? 1 : -1;
+
+            if (wasAnyActive != IsAnyGameplayActive)
+                OnGameplayActiveChanged?.Invoke(IsAnyGameplayActive);
+        }
+
         // Game mode
         [SerializeField] protected GameMode gameModeID = GameMode.none;
         [SerializeField] protected CustomButtonUI hintToggle; 
@@ -625,6 +656,9 @@ namespace ProDomino.GameModes
 
         private void OnDestroy()
         {
+            // Every way out of gameplay destroys the game mode, so this covers all of them
+            SetCountedAsGameplay(false);
+
             PostMatchResultController?.RemoveListeners(
                 onNextRound: RestartGameModeRound, 
                 onToLobby: ToLobbyWithOutGiveUp, 
@@ -699,6 +733,9 @@ namespace ProDomino.GameModes
             Action openMenuSettingsAction,
             Func<bool> isTimeOut_MatchManager)
         {
+            // Here and not in Awake: the Learning Tool instantiates game modes as embedded boards without initializing them
+            SetCountedAsGameplay(true);
+
             gameModeConfig = aux_gameModeConfig;
             difficulty = aux_Difficulty;
             concentrateNumberOfTiles = auxConcentrateNumberOfTiles;
