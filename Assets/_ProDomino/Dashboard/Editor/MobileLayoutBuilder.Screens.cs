@@ -383,7 +383,9 @@ namespace ProDomino.Dashboard.Editor
         private static void BuildAuth(Transform root)
         {
             var auth = Deep(root, "Auth_Container");
-            foreach (var name in new[] { "SignIn_Container", "SignUp_Container", "Recovery_Container", "SignUpSuccess_Card", "SignUpError_Card" })
+            // Login and Create Account follow the Figma mobile frames field by field (MobileLayoutBuilder.Auth.cs).
+            BuildAuthCards(root, AssetDatabase.LoadAssetAtPath<Sprite>(AuthPrimarySprite));
+            foreach (var name in new[] { "Recovery_Container", "SignUpSuccess_Card", "SignUpError_Card" })
             {
                 var card = name.StartsWith("SignUp") && name.EndsWith("_Card") ? Deep(root, name) : Need(auth, name);
                 var r = (RectTransform)card;
