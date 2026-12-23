@@ -49,6 +49,20 @@ namespace DominoTemplate.DragAndDrop
         private bool isClicked = false;
         private bool isDragging = false;
 
+        // Where the tile sits in the hand, registered when it is picked up, so a failed move can always restore it
+        private bool _hasHome;
+        private RectTransform _homeParent;
+        private int _homeSiblingIndex;
+        private Vector2 _homeAnchorMin;
+        private Vector2 _homeAnchorMax;
+        private Vector2 _homeSizeDelta;
+        private Vector3 _homeScale;
+        private Quaternion _homeRotation;
+
+        private bool _isMovingToSlot;
+        private bool _isReturning;
+        private int _returnVersion; // Increased to cancel a return in progress
+
         private AnalyticsManager analyticsManager;
         private RectTransformPanZoomController rectTransformPanZoomController;
 
@@ -78,6 +92,13 @@ namespace DominoTemplate.DragAndDrop
             ShowSelectedTileFeedback(false);
 
             GameControler.SetSlotPoosition += SetSlotPosition;
+        }
+
+        private void OnDisable()
+        {
+            // Coroutines are stopped with the object, so don't keep their state
+            _isMovingToSlot = false;
+            _isReturning = false;
         }
 
         private void OnDestroy()
@@ -144,18 +165,16 @@ namespace DominoTemplate.DragAndDrop
             {
                 if (!isClicked)
                 {
+                    if (_isMovingToSlot)
+                        return;
+
                     isClicked = true;
                     lastSelectedDragHandler = this;
                     onDragHandlerSelected?.Invoke();
 
                     SoundManager.Instance.PlaySFX(IDAudioClip.selectPiece);
 
-                    if (gameScript.currentDrag != null)
-                        gameScript.currentDrag.GetComponent<DragHandler>().SelectTile();
-
-                    gameScript.currentDrag = _dominoView;
-                    _slotDictionary = new Dictionary<RectTransform, float>(_slots.Count);
-                    _startPosition = _dragObject.anchoredPosition;
+                    PickUpTile();
 
                     ShowSelectedTileFeedback(true);
                     await (CreateSlot?.Invoke() ?? default);
@@ -196,6 +215,8 @@ namespace DominoTemplate.DragAndDrop
                 return;
             if (!_dominoView.GetDomino().Available)
                 return;
+            if (_isMovingToSlot)
+                return;
 
             isClicked = false;
             isDragging = true;
@@ -203,12 +224,7 @@ namespace DominoTemplate.DragAndDrop
 
             SoundManager.Instance.PlaySFX(IDAudioClip.selectPiece);
 
-            if (gameScript.currentDrag != null)
-                gameScript.currentDrag.GetComponent<DragHandler>().SelectTile();
-
-            gameScript.currentDrag = _dominoView;
-            _slotDictionary = new Dictionary<RectTransform, float>(_slots.Count);
-            _startPosition = _dragObject.anchoredPosition;
+            PickUpTile();
             
             SetDraggedPosition(pointerEventData);
              await (CreateSlot?.Invoke() ?? default);
@@ -217,6 +233,10 @@ namespace DominoTemplate.DragAndDrop
         public void OnDragProxy(BaseEventData eventData)
         {
             if (eventData is not PointerEventData pointerEventData)
+                return;
+
+            // The drag could be discarded while the pointer is still down
+            if (!isDragging)
                 return;
 
             if (!_currentButton.interactable)
@@ -232,10 +252,17 @@ namespace DominoTemplate.DragAndDrop
             if (eventData is not PointerEventData pointerEventData)
                 return;
 
-            if (!_currentButton.interactable)
+            // Nothing to drop (the drag never started or it was discarded)
+            if (!isDragging)
                 return;
-            if (!_dominoView.GetDomino().Available)
+
+            // The tile was locked during the drag (e.g. the turn ended), so it can't be played: send it back to the hand
+            if (!_currentButton.interactable || !_dominoView.GetDomino().Available)
+            {
+                isDragging = false;
+                StartCoroutine(ReturnTileToHand(isCleaningBoard: false));
                 return;
+            }
 
             gameScript.currentDrag = null;
 
@@ -272,8 +299,160 @@ namespace DominoTemplate.DragAndDrop
 
         public void SelectTile()
         {
-            _dragObject.anchoredPosition = _startPosition;
+            // A tile already travelling to its slot must not be pulled back
+            if (_isMovingToSlot)
+                return;
+
+            RestoreHome();
             ShowSelectedTileFeedback(false);
+        }
+
+        /// <summary>
+        /// Sets this tile as the one being played, releasing the previous one and registering its place in the hand.
+        /// </summary>
+        private void PickUpTile()
+        {
+            // If the tile was still going back to the hand, finish it now so its real place is registered
+            CancelReturn();
+
+            if (gameScript.currentDrag != null && gameScript.currentDrag.TryGetComponent<DragHandler>(out var previous))
+            {
+                previous.SelectTile();
+
+                if (previous != this)
+                    previous.isClicked = false;
+            }
+
+            gameScript.currentDrag = _dominoView;
+            _slotDictionary = new Dictionary<RectTransform, float>(_slots.Count);
+            RegisterHome();
+        }
+
+        /// <summary>
+        /// Registers the current place of the tile (parent, order, position and size) as the one to go back to.
+        /// </summary>
+        private void RegisterHome()
+        {
+            _homeParent = _dragObject.parent as RectTransform;
+            _homeSiblingIndex = _dragObject.GetSiblingIndex();
+            _homeAnchorMin = _dragObject.anchorMin;
+            _homeAnchorMax = _dragObject.anchorMax;
+            _homeSizeDelta = _dragObject.sizeDelta;
+            _homeScale = _dragObject.localScale;
+            _homeRotation = _dragObject.localRotation;
+            _startPosition = _dragObject.anchoredPosition;
+            _hasHome = _homeParent;
+        }
+
+        /// <summary>
+        /// Gives the tile back its parent, order, size and rotation in the hand, and optionally its position.
+        /// </summary>
+        private void RestoreHome(bool isRestoringPosition = true)
+        {
+            if (!_hasHome || !_homeParent || _dominoView.IsOnTable())
+                return;
+
+            var worldPosition = _dragObject.position;
+
+            if (_dragObject.parent != _homeParent)
+            {
+                _dragObject.SetParent(_homeParent, worldPositionStays: false);
+                _dragObject.SetSiblingIndex(_homeSiblingIndex);
+            }
+
+            _dragObject.anchorMin = _homeAnchorMin;
+            _dragObject.anchorMax = _homeAnchorMax;
+            _dragObject.sizeDelta = _homeSizeDelta;
+            _dragObject.localScale = _homeScale;
+            _dragObject.localRotation = _homeRotation;
+
+            if (isRestoringPosition)
+                _dragObject.anchoredPosition = _startPosition;
+            else
+                _dragObject.position = worldPosition;
+        }
+
+        /// <summary>
+        /// Stops a return in progress, leaving the tile in its place in the hand.
+        /// </summary>
+        private void CancelReturn()
+        {
+            if (!_isReturning)
+                return;
+
+            _returnVersion++;
+            _isReturning = false;
+            RestoreHome();
+        }
+
+        /// <summary>
+        /// Moves the tile back to its place in the hand after a move that couldn't be completed.
+        /// </summary>
+        /// <param name="isCleaningBoard">False if someone else could be using the slots (timeout or turn lost).</param>
+        /// <param name="isUnlocking">True to make the tile playable again if it's still the player's turn.</param>
+        private IEnumerator ReturnTileToHand(bool isCleaningBoard = true, bool isUnlocking = false)
+        {
+            isClicked = false;
+            ShowSelectedTileFeedback(false);
+
+            if (gameScript.currentDrag == _dominoView)
+                gameScript.currentDrag = null;
+
+            // The tile was placed by another movement, so it doesn't belong to the hand anymore
+            if (_dominoView.IsOnTable())
+                yield break;
+
+            var version = ++_returnVersion;
+            _isReturning = true;
+
+            // Remove the slots now and not after the animation: by then they could belong to the next tile picked up
+            if (isCleaningBoard && !gameScript.currentDrag)
+                gameScript.RemoveAllSlots();
+
+            RestoreHome(isRestoringPosition: false);
+
+            // The failed movement locks the tile. Allow to play it again
+            if (isUnlocking && gameScript.HandController.IsPlayerTurn)
+                _dominoView.UnLockTile(true);
+
+            var elapsed = 0f;
+            while (elapsed < timeOfTravel && Vector2.Distance(_dragObject.anchoredPosition, _startPosition) > 0.1f)
+            {
+                elapsed += Time.deltaTime;
+                _dragObject.anchoredPosition = Vector2.Lerp(_dragObject.anchoredPosition, _startPosition, elapsed / timeOfTravel);
+                yield return new WaitForEndOfFrame();
+
+                // The tile was picked up or moved again
+                if (version != _returnVersion)
+                    yield break;
+            }
+
+            RestoreHome();
+            _isReturning = false;
+
+            // Refresh parent layout groups to automatically recalculate gameobjects positions
+            if (_dragObject.parent)
+                _dragObject.parent.RefreshLayoutGroupsImmediateAndRecursive();
+
+            if (!isCleaningBoard)
+                yield break;
+
+            // Wait until the slots are destroyed
+            yield return new WaitForSeconds(.1f);
+
+            // If another tile was picked up meanwhile, it's now in charge of the board
+            if (version != _returnVersion || gameScript.currentDrag)
+                yield break;
+
+            // Configure the RectTransformPanZoomController with the new rect
+            rectTransformPanZoomController.UpdateTilesBounds(true, true);
+
+            // Wait a moment to ensure the bounds are updated
+            yield return new WaitForSeconds(.25f);
+
+            // Unblock the pan zoom after dragging
+            if (version == _returnVersion && !gameScript.currentDrag)
+                rectTransformPanZoomController.SetPanZoomBlockStatus(false);
         }
         
         /// <summary>
@@ -285,7 +464,7 @@ namespace DominoTemplate.DragAndDrop
             isClicked = false;
             isDragging = false;
 
-            _dragObject.anchoredPosition = _startPosition;
+            RestoreHome();
             ShowSelectedTileFeedback(false);
         }
 
@@ -326,11 +505,16 @@ namespace DominoTemplate.DragAndDrop
             bool isNotificationFromHost = false,
             AsyncActionHandler onFinishDrag = null)
         {
+            // Avoid playing the same tile twice (e.g. double click on a slot)
+            if (_isMovingToSlot || _dominoView.IsOnTable())
+                yield break;
+
             if (_isTimeout != null)
             {
                 if (!isAI && _isTimeout())
                 { 
-                    Debug.LogWarning("[Drag Handler] The player is timeout. Play will not done. The tile will wait until the correspondly manager handles the situation");
+                    Debug.LogWarning("[Drag Handler] The player is timeout. Play will not done. The tile goes back to the hand until the correspondly manager handles the situation");
+                    yield return ReturnTileToHand(isCleaningBoard: false);
                     yield break;
                 }
             }
@@ -342,7 +526,14 @@ namespace DominoTemplate.DragAndDrop
             Debug.Log("++-- 03 LerpMove: notifyHost=" + notifyToHost + ", isNotificationFromHost=" + isNotificationFromHost);
 
             bool isHostNotification = notifyToHost || isNotificationFromHost; //Whether the notification must be communicated to the host or received from the host
-            var originPosition = _dragObject.position;
+
+            // Tiles moved by code (AI, other players) are not picked up, so register their place here
+            CancelReturn();
+            if (isAI || !_hasHome)
+                RegisterHome();
+
+            var wasAvailable = _dominoView.GetDomino()?.Available ?? false;
+            _isMovingToSlot = nearestSlot;
 
             currentTime = 0;
             normalizedValue = 0;
@@ -355,14 +546,12 @@ namespace DominoTemplate.DragAndDrop
             rectTransformPanZoomController.StopCoroutines();
 
             // This will drag to slot|
-            var hasNearestSlotOrClicked = new Func<bool>(() => (gameScript.GetInfoSlots() && nearestSlot != null) || isClicked);
+            // Without a slot the tile must not leave the hand
+            var hasNearestSlotOrClicked = new Func<bool>(() => nearestSlot && (gameScript.GetInfoSlots() || isClicked));
             if (hasNearestSlotOrClicked())
             {
-                if (nearestSlot)
-                { 
-                    _dragObject.sizeDelta = nearestSlot.sizeDelta;
-                    _dragObject.rotation = nearestSlot.rotation;
-                }
+                _dragObject.sizeDelta = nearestSlot.sizeDelta;
+                _dragObject.rotation = nearestSlot.rotation;
 
                 // Move the drag object to the target canvas (change parents preserving world position)
                 if (rectTransformPanZoomController is not null and { TargetRect: not null })
@@ -387,11 +576,12 @@ namespace DominoTemplate.DragAndDrop
                     Debug.Log("*** Slot Name: " + nearestSlot.GetComponent<EmptySlot>().sideInfo);
                 }
 
-                var tileTargetPosition = new Func<Vector2>(() => nearestSlot?.position ?? _dragObject.position);
+                var tileTargetPosition = new Func<Vector2>(() => nearestSlot ? nearestSlot.position : _dragObject.position);
 
                 // Wait until the end of the frame to ensure the position is updated or, if the tile was clicked, wait until it's at the target position
-                while (currentTime < timeOfTravel
-                    || (isClicked && Mathf.Abs(_dragObject.position.sqrMagnitude - tileTargetPosition().sqrMagnitude) > 0.01f))
+                // If the slot is destroyed meanwhile, the movement is over and the tile goes back to the hand
+                while (nearestSlot && (currentTime < timeOfTravel
+                    || (isClicked && Mathf.Abs(_dragObject.position.sqrMagnitude - tileTargetPosition().sqrMagnitude) > 0.01f)))
                 {
                     currentTime += Time.deltaTime;
                     normalizedValue = currentTime / timeOfTravel;
@@ -406,6 +596,9 @@ namespace DominoTemplate.DragAndDrop
 
                         yield return new WaitForEndOfFrame();
 
+                        if (!nearestSlot)
+                            break;
+
                         var distanceToSlot = Vector2.Distance(_dragObject.position, tileTargetPosition());
                         if (distanceToSlot <= .1f)
                         {
@@ -414,6 +607,8 @@ namespace DominoTemplate.DragAndDrop
                             _dragObject.position = tileTargetPosition();
 
                             _dominoView.OnTable();
+                            _isMovingToSlot = false;
+                            _hasHome = false;
 
                             gameScript.ConfirmSlotOccupation(ref nearestSlot, _dominoView);
 
@@ -454,51 +649,11 @@ namespace DominoTemplate.DragAndDrop
             }
 
             // But if the slot is null or the drag was not completed, return to hand
-            yield return ReturnToHand();
+            _isMovingToSlot = false;
+            yield return ReturnTileToHand(isUnlocking: wasAvailable && !isAI);
 
             // Once the tile is dropped, we need to update the game state
             gameScript.UpdateDominoPositionsAccordingRecords_Proxy();
-
-            // Return to hand if the drag was not completed
-            IEnumerator ReturnToHand()
-            {
-                // Deselect the tile
-                isClicked = false;
-
-                // Reset the drag object position to the start position and the gameScript current drag to null
-                gameScript.currentDrag = null;
-
-                var timeElapsed = 0f;
-                while (Vector2.Distance(_dragObject.anchoredPosition, _startPosition) > 0.1f && timeElapsed < 1)
-                {
-                    currentTime += Time.deltaTime;
-                    normalizedValue = currentTime / timeOfTravel;
-
-                    // Lerp the position back to the start position
-                    _dragObject.anchoredPosition = Vector3.Lerp(_dragObject.anchoredPosition, _startPosition, normalizedValue);
-                    yield return new WaitForEndOfFrame();
-
-                    timeElapsed += Time.deltaTime;
-                }
-
-                // Refresh parent layout groups to automatically recalculate gameobjects positions (return to hand)
-                _dragObject.transform.parent.RefreshLayoutGroupsImmediateAndRecursive();
-
-                // Delete every slot
-                gameScript.RemoveAllSlots();
-
-                // Wait until the slots are destroyed
-                yield return new WaitForSeconds(.1f);
-
-                // Configure the RectTransformPanZoomController with the new rect
-                rectTransformPanZoomController.UpdateTilesBounds(true, true);
-
-                // Wait a moment to ensure the bounds are updated
-                yield return new WaitForSeconds(.25f);
-
-                // Unblock the pan zoom after dragging
-                rectTransformPanZoomController.SetPanZoomBlockStatus(false);
-            }
         }
         
         public void PPlaceInBoard (Vector3 position, Quaternion rotation, Vector2 sizeDelta)

@@ -41,6 +41,7 @@ namespace ProDomino.GameModes
         private FriendManager friendManager;
         private DictionaryService dictionaryService;
         private Sprite defaultGameModeIcon;
+        private bool isShowing;
 
         // We use properties to get the references of the UI elements based on the current number of players, to manage independently the single and team match result UIs,
         // which can have different configurations and behaviors
@@ -399,7 +400,7 @@ namespace ProDomino.GameModes
         }
 
         /// <summary>
-        /// Sets the visibility of the controller and updates the layout. Plays a sound effect when made visible.
+        /// Sets the visibility of the controller and updates the layout. Plays the round over sound once each time it goes from hidden to visible.
         /// </summary>
         /// <param name="isVisible">True to show the controller; false to hide it.</param>
         public void SetVisibility(bool isVisible)
@@ -414,8 +415,11 @@ namespace ProDomino.GameModes
             rootCanvasGroup.SetActive(isVisible);
             rootCanvasGroup.transform.RefreshLayoutGroupsImmediateAndRecursive();
 
-            if(isVisible)
+            // Only on the hidden -> visible change: round over can be raised again while the results are already on screen
+            if (isVisible && !isShowing)
                 SoundManager.Instance.PlaySFX(IDAudioClip.roundOver);
+
+            isShowing = isVisible;
         }
 
         /// <summary>
